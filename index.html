@@ -810,11 +810,13 @@
         // Gennaio (es. "GENNAIO 2027" in fondo al file) si passa all'anno dopo. Le chiavi
         // dei dati sono date complete "AAAA-MM-GG", così Gennaio 2026 e 2027 non si confondono.
         let REP_YEAR = new Date().getFullYear();
+        // Mesi dell'app autisti da leggere: anno in corso e successivo (a gennaio anche il precedente).
+        const REP_YEARS = (new Date().getMonth() === 0 ? [REP_YEAR - 1] : []).concat([REP_YEAR, REP_YEAR + 1]);
         const isoOf = (y, m, d) => y + "-" + String(m).padStart(2, "0") + "-" + String(d).padStart(2, "0");
         let REPERIBILITA_R = {};      // "mese_giorno" -> [fascia0..fascia3], grezzo da Excel
         let repDataLoaded = false;
         let repDataLoadPromise = null;
-        let SHIFT_MATRIX_R = {}; // "mNum_day" -> { NOMEAUTISTA: "M"|"P"|"N"|... (grezzo dall'Excel) }
+        let SHIFT_MATRIX_R = {}; // "anno_mese_giorno" -> { NOMEAUTISTA: "M"|"P"|"N"|... (grezzo dall'Excel) }
         const KNOWN_DRIVER_NAMES_R = ['BARBIERI','PAZZAGLIA','BIANCHI','SARTI','GHIOTTI','BERARDI','MICHELOTTI','VOLPINI','FABBRI'];
 
         function normalizeRepNameR(name) {
@@ -901,28 +903,33 @@
             const st = await getDoc(ref("settings"));
             if (!st.exists() || st.data().dataSource !== 'firebase') return false;
             const shiftMatrix = {}, rep = {};
-            const months = await Promise.all(Array.from({ length: 12 }, (_, m) => getDoc(ref("turni_" + REP_YEAR + "-" + String(m + 1).padStart(2, "0"))).catch(() => null)));
-            months.forEach(d => {
+            const list = [];
+            REP_YEARS.forEach(y => { for (let m = 1; m <= 12; m++) list.push({ y, id: "turni_" + y + "-" + String(m).padStart(2, "0") }); });
+            const months = await Promise.all(list.map(x => getDoc(ref(x.id)).then(d => ({ y: x.y, d })).catch(() => null)));
+            months.forEach(x => {
+                const d = x && x.d;
                 if (!d || !d.exists()) return;
                 const cells = d.data().cells || {};
-                Object.keys(cells).forEach(k => {
-                    if (k.includes("@")) return;   // giorni di un altro anno
+                Object.keys(cells).forEach(k0 => {
+                    // "@AAAA" in fondo = giorno di un altro anno salvato in questo documento
+                    let k = k0, y = x.y; const at = k0.lastIndexOf("@");
+                    if (at !== -1) { y = parseInt(k0.slice(at + 1)); k = k0.slice(0, at); if (isNaN(y)) return; }
                     const i = k.indexOf("__"); if (i === -1) return;
                     const name = normalizeRepNameR(k.slice(0, i));
                     if (!KNOWN_DRIVER_NAMES_R.includes(name)) return;
                     const rest = k.slice(i + 2), j = rest.lastIndexOf("-");
                     const mNum = REP_MONTH_NUM[rest.slice(0, j)], day = parseInt(rest.slice(j + 1));
                     if (!mNum || isNaN(day)) return;
-                    const c = cells[k] || {};
-                    (shiftMatrix[mNum + "_" + day] = shiftMatrix[mNum + "_" + day] || {})[name] = (c.v || "").toString().trim();
+                    const c = cells[k0] || {}, key = isoOf(y, mNum, day);
+                    (shiftMatrix[key] = shiftMatrix[key] || {})[name] = (c.v || "").toString().trim();
                 });
             });
             // titolare della reperibilità di ogni giorno: nell'app non sta più nel turno ("M/R") ma qui
             const rd = await getDoc(ref("reperibilita")).catch(() => null);
             const turni = rd && rd.exists() ? (rd.data().turni || {}) : {};
             Object.keys(turni).forEach(iso => {
-                const p = iso.split("-").map(Number); if (p[0] !== REP_YEAR || !turni[iso]) return;
-                rep[p[1] + "_" + p[2]] = ["", "", normalizeRepNameR(turni[iso]), ""];
+                const p = iso.split("-").map(Number); if (p.length !== 3 || p.some(isNaN) || !turni[iso]) return;
+                rep[isoOf(p[0], p[1], p[2])] = ["", "", normalizeRepNameR(turni[iso]), ""];
             });
             REPERIBILITA_R = rep;
             SHIFT_MATRIX_R = shiftMatrix;
