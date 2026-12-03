@@ -746,8 +746,15 @@
     </div>
 
     <script type="module">
+        // Testo scritto da chiunque (nomi, note, motivazioni): sempre come testo, mai come HTML (03/12/2026).
+        const esc = (s) => (s === undefined || s === null ? "" : String(s)).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+        window.esc = esc;
+        // id dei documenti usati negli onclick: solo lettere, numeri, _ e -
+        const SAFE_ID = /^[A-Za-z0-9_-]{1,64}$/;
+
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js";
-        import { getFirestore, collection, addDoc, setDoc, onSnapshot, deleteDoc, doc, updateDoc, query, orderBy, where, getDocs } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
+        import { getFirestore, collection, addDoc, setDoc, onSnapshot, deleteDoc, doc, updateDoc, query, orderBy, where, getDocs, getDoc } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
+        import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-auth.js";
 
         const firebaseConfig = {
             apiKey: "AIzaSyAMX2ycf_6P3AcBvarVX4XNKbdposkuqgE",
@@ -872,9 +879,65 @@
         // Carica turni.xlsx dal programma turni ufficiale e ricostruisce sia REPERIBILITA_R
         // (righe 29-32) sia SHIFT_MATRIX_R (turno di ogni autista in ogni giorno, usato per
         // validare i Cambi Turno prima di applicarli in automatico).
+        // Da quando l'app autisti fa i turni "solo dall'app" (dataSource = 'firebase'), turni.xlsx
+        // non si aggiorna più: turni e titolari di reperibilità si leggono dal Firebase dell'app
+        // (un documento per mese "turni_AAAA-MM" e il documento "reperibilita"), in sola lettura.
+        // Se l'app è ancora in modalità Excel o Firebase non risponde, si legge turni.xlsx come prima.
+        const AUT_FB_CONFIG = {
+            apiKey: "AIzaSyDCycpsVJus8Mwd-AqaPORZIrFUIyo00VQ",
+            authDomain: "creazione-turni-118.firebaseapp.com",
+            projectId: "creazione-turni-118",
+            storageBucket: "creazione-turni-118.firebasestorage.app",
+            messagingSenderId: "389097635025",
+            appId: "1:389097635025:web:331564551f0e5190a199f0"
+        };
+        const AUT_FB_NS = '';   // documenti dell'app autisti ufficiale ("settings", "turni_…", "reperibilita")
+        async function loadTurniFromApp() {
+            const autApp = initializeApp(AUT_FB_CONFIG, 'turni-autisti');
+            const auth = getAuth(autApp);
+            if (!auth.currentUser) await signInAnonymously(auth);
+            const adb = getFirestore(autApp);
+            const ref = name => doc(adb, "admin_config", AUT_FB_NS + name);
+            const st = await getDoc(ref("settings"));
+            if (!st.exists() || st.data().dataSource !== 'firebase') return false;
+            const shiftMatrix = {}, rep = {};
+            const months = await Promise.all(Array.from({ length: 12 }, (_, m) => getDoc(ref("turni_" + REP_YEAR + "-" + String(m + 1).padStart(2, "0"))).catch(() => null)));
+            months.forEach(d => {
+                if (!d || !d.exists()) return;
+                const cells = d.data().cells || {};
+                Object.keys(cells).forEach(k => {
+                    if (k.includes("@")) return;   // giorni di un altro anno
+                    const i = k.indexOf("__"); if (i === -1) return;
+                    const name = normalizeRepNameR(k.slice(0, i));
+                    if (!KNOWN_DRIVER_NAMES_R.includes(name)) return;
+                    const rest = k.slice(i + 2), j = rest.lastIndexOf("-");
+                    const mNum = REP_MONTH_NUM[rest.slice(0, j)], day = parseInt(rest.slice(j + 1));
+                    if (!mNum || isNaN(day)) return;
+                    const c = cells[k] || {};
+                    (shiftMatrix[mNum + "_" + day] = shiftMatrix[mNum + "_" + day] || {})[name] = (c.v || "").toString().trim();
+                });
+            });
+            // titolare della reperibilità di ogni giorno: nell'app non sta più nel turno ("M/R") ma qui
+            const rd = await getDoc(ref("reperibilita")).catch(() => null);
+            const turni = rd && rd.exists() ? (rd.data().turni || {}) : {};
+            Object.keys(turni).forEach(iso => {
+                const p = iso.split("-").map(Number); if (p[0] !== REP_YEAR || !turni[iso]) return;
+                rep[p[1] + "_" + p[2]] = ["", "", normalizeRepNameR(turni[iso]), ""];
+            });
+            REPERIBILITA_R = rep;
+            SHIFT_MATRIX_R = shiftMatrix;
+            repDataLoaded = true;
+            return true;
+        }
+
         async function loadReperibilitaData() {
             if (repDataLoadPromise) return repDataLoadPromise;
             repDataLoadPromise = (async () => {
+                try {
+                    if (await loadTurniFromApp()) return;
+                } catch (e) {
+                    console.warn("Turni dall'app autisti non leggibili, uso turni.xlsx:", e);
+                }
                 try {
                     const resp = await fetch("https://centrale118rsm-code.github.io/Turni-Autisti-2026-Rsm/turni.xlsx?v=" + Date.now());
                     if (!resp.ok) throw new Error("File turni non raggiungibile");
@@ -1183,11 +1246,6 @@
             return out;
         }
 
-        // Testo sicuro da inserire nell'HTML (nomi, note): evita che un testo con < > rompa la pagina.
-        function esc(v) {
-            return String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-        }
-
         // Selezionata una data reperibilità: la riporta nel campo nascosto reqDateFrom
         // (usato dal salvataggio) e resetta le fasce già spuntate (cambia il contesto).
         document.addEventListener('DOMContentLoaded', () => {
@@ -1442,7 +1500,7 @@
         // ============================================================
         onSnapshot(query(collection(db, "note_migliorative"), orderBy("timestamp", "desc")), (snapshot) => {
             savedNotes = [];
-            snapshot.forEach(d => savedNotes.push({ id: d.id, ...d.data() }));
+            snapshot.forEach(d => { if (SAFE_ID.test(d.id)) savedNotes.push({ id: d.id, ...d.data() }); });
             window.renderNotes();
         });
 
@@ -1765,7 +1823,7 @@
         // ============================================================
         onSnapshot(query(collection(db, "richieste_turni"), orderBy("timestamp", "desc")), (snapshot) => {
             requests = [];
-            snapshot.forEach(d => requests.push({ id: d.id, ...d.data() }));
+            snapshot.forEach(d => { if (SAFE_ID.test(d.id)) requests.push({ id: d.id, ...d.data() }); });
             window.renderRequests();
             tryOpenPendingDeepLink();
         });
@@ -1921,7 +1979,7 @@
                         mismatches.push(`Il tuo turno quel giorno risulta ${SHIFT_NAMES[myActual] || myActual}, non ${SHIFT_NAMES[myShift]}.`);
                     }
                     if (otherActual && otherActual !== otherShift) {
-                        mismatches.push(`Il turno di ${otherName} quel giorno risulta ${SHIFT_NAMES[otherActual] || otherActual}, non ${SHIFT_NAMES[otherShift]}.`);
+                        mismatches.push(`Il turno di ${esc(otherName)} quel giorno risulta ${SHIFT_NAMES[otherActual] || otherActual}, non ${SHIFT_NAMES[otherShift]}.`);
                     }
                     if (mismatches.length > 0) {
                         alert("⚠️ Il cambio turno indicato non corrisponde al programma turni:\n\n" + mismatches.join("\n") + "\n\nCorreggi i turni indicati e riprova.");
@@ -2122,15 +2180,9 @@
         // ============================================================
         // ADMIN
         // ============================================================
-        // Password admin: nella pagina c'è solo la sua "impronta" (SHA-256), non il testo.
-        const ADMIN_PWD_SHA256 = "02808b3767cd0b5890319b68198f2dd7331007f00ffe9342d8de02032ab9c974";
-        async function adminPasswordOk(pwd) {
-            try {
-                const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(pwd).trim()));
-                const hex = Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
-                return hex === ADMIN_PWD_SHA256;
-            } catch (e) { console.error(e); return false; }
-        }
+        // Password admin = password del coordinatore (03/12/2026): qui solo l'impronta, mai la password.
+        const ADMIN_PW_H = '4402503b9ecdaa8a6a505ff84dab56a22e076cb373f9106cb2458d6e3c18569a';
+        const adminPwHash = async (pw) => { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('pw118|' + String(pw || '').trim().toLowerCase())); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''); };
         window.toggleAdmin = async function() {
             if (window.isAdmin) {
                 window.isAdmin = false;
@@ -2140,7 +2192,7 @@
                 alert("Uscito dalla modalità Admin.");
             } else {
                 const pwd = prompt("Inserisci la password per l'accesso Admin:");
-                if (pwd !== null && await adminPasswordOk(pwd)) {
+                if (pwd !== null && await adminPwHash(pwd).catch(() => "") === ADMIN_PW_H) {
                     window.isAdmin = true;
                     document.body.classList.add('is-admin');
                     document.getElementById('adminMenuLabel').textContent = 'Esci da admin';
@@ -2477,7 +2529,7 @@
             const dTo     = formatDateIt(r.dateTo || r.dateFrom);
             const periodStr = r.restDateOther ? 'Il ' + dFrom + ' e il ' + formatDateIt(r.restDateOther)
                 : ((r.type === 'copertura_reperibilita' || dFrom === dTo) ? 'Il ' + dFrom : 'Dal ' + dFrom + ' al ' + dTo) + (r.hourFrom ? ', ' + hoursText(r) : '');
-            const urlTurni  = `https://centrale118rsm-code.github.io/Turni-Autisti-2026-Rsm/?date=${r.dateFrom}#${r.dateFrom}`;
+            const urlTurni  = `https://centrale118rsm-code.github.io/Turni-Autisti-2026-Rsm/?date=${encodeURIComponent(r.dateFrom || "")}#${encodeURIComponent(r.dateFrom || "")}`;
 
             html += `<div class="detail-item">
                         <div class="detail-label">Periodo</div>
