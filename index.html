@@ -673,21 +673,11 @@
         // non si aggiorna più: turni e titolari di reperibilità si leggono dal Firebase dell'app
         // (un documento per mese "turni_AAAA-MM" e il documento "reperibilita"), in sola lettura.
         // Se l'app è ancora in modalità Excel o Firebase non risponde, si legge turni.xlsx come prima.
-        const AUT_FB_CONFIG = {
-            apiKey: "AIzaSyDCycpsVJus8Mwd-AqaPORZIrFUIyo00VQ",
-            authDomain: "creazione-turni-118.firebaseapp.com",
-            projectId: "creazione-turni-118",
-            storageBucket: "creazione-turni-118.firebasestorage.app",
-            messagingSenderId: "389097635025",
-            appId: "1:389097635025:web:331564551f0e5190a199f0"
-        };
-        const AUT_FB_NS = '';   // documenti dell'app autisti ufficiale ("settings", "turni_…", "reperibilita")
+        const AUT_FB_NS = '';   // documenti dell'app autisti ufficiale ("settings", "turni_…", "reperibilita"), nello stesso Firebase del portale
         async function loadTurniFromApp() {
-            const autApp = initializeApp(AUT_FB_CONFIG, 'turni-autisti');
-            const auth = getAuth(autApp);
-            if (!auth.currentUser) await signInAnonymously(auth);
-            const adb = getFirestore(autApp);
-            const ref = name => doc(adb, "admin_config", AUT_FB_NS + name);
+            // stesso Firebase del portale (area-personale-autsocc-118-rsm): accesso anonimo solo se le regole lo chiedono
+            try { const auth = getAuth(app); if (!auth.currentUser) await signInAnonymously(auth); } catch (e) {}
+            const ref = name => doc(db, "admin_config", AUT_FB_NS + name);
             const st = await getDoc(ref("settings"));
             if (!st.exists() || st.data().dataSource !== 'firebase') return false;
             const shiftMatrix = {}, rep = {};
