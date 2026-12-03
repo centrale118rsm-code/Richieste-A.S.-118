@@ -571,7 +571,8 @@
 
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js";
-        import { getFirestore, collection, addDoc, setDoc, onSnapshot, deleteDoc, doc, updateDoc, query, orderBy, where, getDocs } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
+        import { getFirestore, collection, addDoc, setDoc, onSnapshot, deleteDoc, doc, updateDoc, query, orderBy, where, getDocs, getDoc } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
+        import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-auth.js";
 
         const firebaseConfig = {
             apiKey: "AIzaSyAMX2ycf_6P3AcBvarVX4XNKbdposkuqgE",
@@ -668,9 +669,65 @@
         // Carica turni.xlsx dal programma turni ufficiale e ricostruisce sia REPERIBILITA_R
         // (righe 29-32) sia SHIFT_MATRIX_R (turno di ogni autista in ogni giorno, usato per
         // validare i Cambi Turno prima di applicarli in automatico).
+        // Da quando l'app autisti fa i turni "solo dall'app" (dataSource = 'firebase'), turni.xlsx
+        // non si aggiorna più: turni e titolari di reperibilità si leggono dal Firebase dell'app
+        // (un documento per mese "turni_AAAA-MM" e il documento "reperibilita"), in sola lettura.
+        // Se l'app è ancora in modalità Excel o Firebase non risponde, si legge turni.xlsx come prima.
+        const AUT_FB_CONFIG = {
+            apiKey: "AIzaSyDCycpsVJus8Mwd-AqaPORZIrFUIyo00VQ",
+            authDomain: "creazione-turni-118.firebaseapp.com",
+            projectId: "creazione-turni-118",
+            storageBucket: "creazione-turni-118.firebasestorage.app",
+            messagingSenderId: "389097635025",
+            appId: "1:389097635025:web:331564551f0e5190a199f0"
+        };
+        const AUT_FB_NS = '';   // documenti dell'app autisti ufficiale ("settings", "turni_…", "reperibilita")
+        async function loadTurniFromApp() {
+            const autApp = initializeApp(AUT_FB_CONFIG, 'turni-autisti');
+            const auth = getAuth(autApp);
+            if (!auth.currentUser) await signInAnonymously(auth);
+            const adb = getFirestore(autApp);
+            const ref = name => doc(adb, "admin_config", AUT_FB_NS + name);
+            const st = await getDoc(ref("settings"));
+            if (!st.exists() || st.data().dataSource !== 'firebase') return false;
+            const shiftMatrix = {}, rep = {};
+            const months = await Promise.all(Array.from({ length: 12 }, (_, m) => getDoc(ref("turni_" + REP_YEAR + "-" + String(m + 1).padStart(2, "0"))).catch(() => null)));
+            months.forEach(d => {
+                if (!d || !d.exists()) return;
+                const cells = d.data().cells || {};
+                Object.keys(cells).forEach(k => {
+                    if (k.includes("@")) return;   // giorni di un altro anno
+                    const i = k.indexOf("__"); if (i === -1) return;
+                    const name = normalizeRepNameR(k.slice(0, i));
+                    if (!KNOWN_DRIVER_NAMES_R.includes(name)) return;
+                    const rest = k.slice(i + 2), j = rest.lastIndexOf("-");
+                    const mNum = REP_MONTH_NUM[rest.slice(0, j)], day = parseInt(rest.slice(j + 1));
+                    if (!mNum || isNaN(day)) return;
+                    const c = cells[k] || {};
+                    (shiftMatrix[mNum + "_" + day] = shiftMatrix[mNum + "_" + day] || {})[name] = (c.v || "").toString().trim();
+                });
+            });
+            // titolare della reperibilità di ogni giorno: nell'app non sta più nel turno ("M/R") ma qui
+            const rd = await getDoc(ref("reperibilita")).catch(() => null);
+            const turni = rd && rd.exists() ? (rd.data().turni || {}) : {};
+            Object.keys(turni).forEach(iso => {
+                const p = iso.split("-").map(Number); if (p[0] !== REP_YEAR || !turni[iso]) return;
+                rep[p[1] + "_" + p[2]] = ["", "", normalizeRepNameR(turni[iso]), ""];
+            });
+            REPERIBILITA_R = rep;
+            SHIFT_MATRIX_R = shiftMatrix;
+            repDataLoaded = true;
+            return true;
+        }
+
         async function loadReperibilitaData() {
             if (repDataLoadPromise) return repDataLoadPromise;
             repDataLoadPromise = (async () => {
+                try {
+                    if (await loadTurniFromApp()) return;
+                } catch (e) {
+                    console.warn("Turni dall'app autisti non leggibili, uso turni.xlsx:", e);
+                }
                 try {
                     const resp = await fetch("https://centrale118rsm-code.github.io/Turni-Autisti-2026-Rsm/turni.xlsx?v=" + Date.now());
                     if (!resp.ok) throw new Error("File turni non raggiungibile");
