@@ -5,6 +5,23 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#f8fafc">
     <title>Richieste - 118 San Marino</title>
+    <script>
+        // ⚠️ L'UNICA RIGA DIVERSA FRA I DUE PORTALI (07/12/2026, Mat: "identici per grafica e funzioni"):
+        // 'AS' = portale autisti (Richieste-A.S.-118), 'INF' = portale infermieri (Richieste-INF.-118).
+        // Tutto il resto del file è uguale: una modifica si fa una volta e si copia nell'altro.
+        window.PORTALE = 'AS';
+        window.PORTALE_INF = window.PORTALE === 'INF';
+        window.TURNI_URL = window.PORTALE_INF ? 'https://centrale118rsm-code.github.io/Turni-Infermieri-2026/' : 'https://centrale118rsm-code.github.io/Turni-Autisti-2026-Rsm/';
+        if (window.PORTALE_INF) document.title = 'Richieste Infermieri - 118 San Marino';
+        // Freccia "indietro": se il portale è aperto dentro il pannello Richieste dell'app turni
+        // (stesso dominio, iframe), chiude il pannello invece di caricare l'app dentro l'iframe.
+        function goBackToTurni(e) {
+            if (window.self !== window.top) {
+                try { if (typeof window.parent.closeRichiestePanel === 'function') { e.preventDefault(); window.parent.closeRichiestePanel(); return false; } } catch (err) {}
+            }
+            return true;
+        }
+    </script>
     
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
     <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
@@ -358,6 +375,7 @@
         #time-slot-group .checkbox-wrapper:has(input:checked) { background:#eef2ff; border-color:#6366f1; }
         #time-slot-group .checkbox-wrapper input { width:20px; height:20px; margin:0; accent-color:#4f46e5; flex:none; }
         #time-slot-group > .checkbox-wrapper { border-bottom:1px solid #c7d2fe !important; padding-bottom:8px !important; margin-bottom:6px !important; }
+        .fab:disabled { opacity: 0.5; pointer-events: none; }
 </style>
     <style>
         /* Saldi dell'operatore (03/12/2026, Mat): quanto resta di ferie e permessi */
@@ -383,7 +401,8 @@
 
     <header>
         <div class="hbar">
-            <a href="https://centrale118rsm-code.github.io/Turni-Autisti-2026-Rsm/" target="_top" class="hbtn btn-back" title="Torna ai turni"><span class="material-icons-round">arrow_back</span></a>
+            <a href="https://centrale118rsm-code.github.io/Turni-Autisti-2026-Rsm/" id="btnBackTurni" target="_top" class="hbtn btn-back" title="Torna ai turni" onclick="return goBackToTurni(event)"><span class="material-icons-round">arrow_back</span></a>
+            <script>document.getElementById('btnBackTurni').href = window.TURNI_URL;</script>
             <div class="htitle">
                 <b>Gestione Richieste<span id="adminBadge">ADMIN</span></b>
                 <small id="loginStatusDisplay" onclick="window.changeUser()" title="Cambia nome" style="display:none;"><span id="headerUserName"></span> · <u>cambia</u></small>
@@ -425,9 +444,10 @@
         <!-- Caricato solo quando si apre la scheda Turni: prima l'app turni intera si caricava
              (e leggeva Firebase) a ogni apertura del portale, anche senza mai guardarla. -->
         <iframe id="iframeTurni" data-src="https://centrale118rsm-code.github.io/Turni-Autisti-2026-Rsm/" title="Consultazione Turni"></iframe>
+        <script>document.getElementById('iframeTurni').dataset.src = window.TURNI_URL;</script>
     </main>
 
-    <button class="fab" id="mainFab" onclick="window.openAddModal('')">
+    <button class="fab" id="mainFab" disabled onclick="window.openAddModal('')">
         <span class="material-icons-round">add</span>Nuova
     </button>
 
@@ -435,26 +455,17 @@
     <div id="login-modal" class="modal-overlay">
         <div class="modal-content" style="border-radius: 20px; transform: translateY(0); margin: 20px; align-self: center;">
             <div class="modal-header">
-                <h3>Benvenuto, chi sei?</h3>
+                <h3 id="loginTitle">Benvenuto, chi sei?</h3>
             </div>
             <div class="form-group">
                 <label>Seleziona il tuo nome per continuare</label>
                 <select id="loginSelectName" class="form-control" required>
-                    <option value="" disabled selected>Scegli...</option>
-                    <option value="Barbieri">Barbieri</option>
-                    <option value="Pazzaglia">Pazzaglia</option>
-                    <option value="Bianchi">Bianchi</option>
-                    <option value="Sarti">Sarti</option>
-                    <option value="Ghiotti">Ghiotti</option>
-                    <option value="Berardi">Berardi</option>
-                    <option value="Michelotti">Michelotti</option>
-                    <option value="Volpini">Volpini</option>
-                    <option value="Fabbri">Fabbri</option>
-                    <option value="Centrale 118">💻 Centrale 118 (Account Condiviso)</option>
+                    <option value="" disabled selected>Caricamento elenco...</option>
                 </select>
             </div>
             <p style="font-size:0.75rem; color:var(--text-sec); margin-bottom: 15px;">Il nome verrà salvato su questo dispositivo.</p>
             <button class="btn-submit" onclick="window.saveUserLogin()">SALVA ED ENTRA</button>
+            <button type="button" id="loginCancelBtn" onclick="window.cancelChangeName()" style="display:none; width:100%; margin-top:10px; padding:12px; border:1px solid #cbd5e1; border-radius:12px; background:#fff; color:#475569; font-weight:800; cursor:pointer;">ANNULLA</button>
         </div>
     </div>
 
@@ -488,7 +499,7 @@
             </details>
             <details>
                 <summary>Trovare le tue richieste</summary>
-                <p>Sotto la ricerca ci sono tre pulsanti: <strong>Tutte</strong>, <strong>Le mie</strong> (anche quelle in cui sei tu il collega) e <strong>Da gestire</strong>. Su ogni richiesta c'è scritto a che punto è (da approvare, da inserire, inserita). Per cambiare nome su questo telefono tocca <strong>cambia</strong> accanto al tuo nome in alto.</p>
+                <p>In alto ci sono i pulsanti rapidi per le richieste più usate. Sotto, le richieste <strong>In attesa</strong> (con <strong>Solo le mie</strong> vedi anche quelle in cui sei tu il collega) e, chiuse sotto la freccia, quelle <strong>già inserite e concluse</strong>. Su ogni richiesta c'è scritto a che punto è (da approvare, da inserire, inserita). Per cambiare nome su questo telefono tocca <strong>cambia</strong> accanto al tuo nome in alto. La lente cerca, il calendario apre i turni, il menu ⋮ ha guida, note e accesso admin.</p>
             </details>
             <details>
                 <summary>Modificare una richiesta inviata</summary>
@@ -519,22 +530,13 @@
                     <label>Operatore</label>
                     <select id="reqName" class="form-control" required>
                         <option value="" disabled selected>Seleziona operatore...</option>
-                        <option value="Barbieri">Barbieri</option>
-                        <option value="Pazzaglia">Pazzaglia</option>
-                        <option value="Bianchi">Bianchi</option>
-                        <option value="Sarti">Sarti</option>
-                        <option value="Ghiotti">Ghiotti</option>
-                        <option value="Berardi">Berardi</option>
-                        <option value="Michelotti">Michelotti</option>
-                        <option value="Volpini">Volpini</option>
-                        <option value="Fabbri">Fabbri</option>
                     </select>
                 </div>
                 
                 <div class="form-group">
                     <label>Cosa vuoi chiedere?</label>
-                    <!-- Schede per categoria e riquadri, costruiti da soli dal menu qui sotto
-                         (che resta, nascosto, con tutti i tipi: si salva sempre quello). -->
+                    <!-- Riquadri dei tipi più usati, costruiti da soli dal menu qui sotto
+                         (che resta con tutti i tipi: si salva sempre quello). -->
                     <div class="type-tiles" id="typeTiles"></div>
                     <div class="type-more-label">oppure scegli fra tutti i tipi:</div>
                     <select id="reqType" class="form-control">
@@ -554,6 +556,8 @@
                         <optgroup label="⏱️ PERMESSI E RECUPERI" data-tab="Permessi">
                             <option value="permesso_ore">Permesso straordinario fruibile a ore</option>
                             <option value="permesso">Permesso straordinario</option>
+                            <option value="permesso_notte">Permesso straordinario Notte</option>
+                            <option value="permesso_legge">Permesso legge (a ore)</option>
                             <option value="recupero_ore">Recupero Ore</option>
                         </optgroup>
                         
@@ -561,11 +565,10 @@
                             <option value="permesso_matrimonio">Permesso Matrimonio</option>
                             <option value="permesso_studio">Permesso Studio</option>
                             <option value="permesso_sportivo">Permesso Sportivo</option>
-                            <option value="permesso_notte">Permesso straordinario Notte</option>
                             <option value="permesso_lutto">Permesso Lutto</option>
                             <option value="aspettativa">Aspettativa</option>
+                            <option value="permesso_sindacale">Permesso Sindacale</option>
                         </optgroup>
-                        
                     </select>
                 </div>
 
@@ -575,6 +578,16 @@
                         <span class="material-icons-round" style="color:#2563eb; font-size:18px; flex-shrink:0; margin-top:1px;">info</span>
                         <div style="color:#1e40af; font-size:0.8rem; font-weight:600; line-height:1.5;">
                             L'orario presente nella casella dei turni, sarà l'orario effettivo di lavoro da svolgere. Questo non comporterà alcun credito o debito di minutaggio significativo ai fini dei conteggi.
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Info Cessione reperibilità: si sceglie una delle PROPRIE reperibilità reali e le fasce da cedere. -->
+                <div id="reperibilita-info" style="display:none; background:#e0e7ff; padding:12px; border-radius:10px; border:1px solid #c7d2fe; margin-bottom:14px;">
+                    <div style="display:flex; gap:8px; align-items:flex-start;">
+                        <span class="material-icons-round" style="color:#4338ca; font-size:18px; flex-shrink:0; margin-top:1px;">info</span>
+                        <div style="color:#4338ca; font-size:0.8rem; font-weight:600; line-height:1.5;">
+                            Scegli la reperibilità che vuoi cedere, le fasce e a chi. Le fasce cedute compaiono nel programma turni appena il collega accetta (rosse per te, lampeggianti per chi le copre).
                         </div>
                     </div>
                 </div>
@@ -601,12 +614,24 @@
                     <div style="display: flex; flex-direction: column; gap: 4px;">
                         <label class="checkbox-wrapper"><input type="checkbox" name="reqTimeSlot" value="13:00/20:00"> 13:00 - 20:00</label>
                         <label class="checkbox-wrapper"><input type="checkbox" name="reqTimeSlot" value="20:00/00:00"> 20:00 - 00:00</label>
-                        <label class="checkbox-wrapper"><input type="checkbox" name="reqTimeSlot" value="00:00/07:00"> 00:00 - 07:00</label>
-                        <label class="checkbox-wrapper"><input type="checkbox" name="reqTimeSlot" value="07:00/13:00"> 07:00 - 13:00</label>
+                        <label class="checkbox-wrapper"><input type="checkbox" name="reqTimeSlot" value="00:00/07:00"> 00:00 - 07:00 (giorno dopo)</label>
+                        <label class="checkbox-wrapper"><input type="checkbox" name="reqTimeSlot" value="07:00/13:00"> 07:00 - 13:00 (giorno dopo)</label>
                     </div>
                     <div style="color:#64748b; font-size:0.72rem; font-weight:500; margin-top:6px;">
-                        Cedendo una o più fasce (anche la 13:00-20:00) resti tu il titolare della reperibilità: il collega copre solo le fasce cedute.
+                        La reperibilità parte alle 13:00 del giorno scelto e finisce alle 13:00 del giorno dopo. Cedendo una o più fasce (anche la 13:00-20:00) resti tu il titolare: il collega copre solo le fasce cedute.
                     </div>
+                </div>
+
+                <!-- Che cambio: con un collega lo stesso giorno, cambio notte (notti in giorni diversi)
+                     oppure, senza collega, dalla mattina al pomeriggio o al contrario (05/12/2026, Mat). -->
+                <div class="form-group" id="cambio-mode-group" style="display:none; background:#eff6ff; padding:12px; border-radius:10px; border:1px solid #bfdbfe;">
+                    <label style="color:#1e40af;">Che cambio vuoi fare?</label>
+                    <div style="display:flex; flex-direction:column; gap:4px;">
+                        <label class="checkbox-wrapper"><input type="radio" name="cambioMode" value="collega" checked> Scambio il turno con un collega (stesso giorno)</label>
+                        <label class="checkbox-wrapper"><input type="radio" name="cambioMode" value="notte"> Cambio notte con un collega (giorni diversi)</label>
+                        <label class="checkbox-wrapper"><input type="radio" name="cambioMode" value="passa"> Passo dalla mattina al pomeriggio (o dal pomeriggio alla mattina), senza collega</label>
+                    </div>
+                    <div id="cambioMoveHint" style="display:none; color:#1e40af; font-size:0.75rem; font-weight:600; margin-top:8px; line-height:1.45;"></div>
                 </div>
 
                 <!-- Con chi fai il cambio -->
@@ -614,32 +639,12 @@
                     <label>Con chi fai il cambio?</label>
                     <select id="reqNameSwap" class="form-control">
                         <option value="" disabled selected>Seleziona operatore...</option>
-                        <option value="Barbieri">Barbieri</option>
-                        <option value="Pazzaglia">Pazzaglia</option>
-                        <option value="Bianchi">Bianchi</option>
-                        <option value="Sarti">Sarti</option>
-                        <option value="Ghiotti">Ghiotti</option>
-                        <option value="Berardi">Berardi</option>
-                        <option value="Michelotti">Michelotti</option>
-                        <option value="Volpini">Volpini</option>
-                        <option value="Fabbri">Fabbri</option>
                     </select>
                 </div>
 
                 <!-- Turni da scambiare (solo Cambio Turno) — servono per controllare che il
                      cambio corrisponda davvero a quello che risulta sul programma turni,
                      prima di poterlo applicare in automatico al calendario. -->
-                <!-- Cambio turno senza collega (05/12/2026, Mat): chi fa la mattina passa al pomeriggio
-                     (o al contrario), es. diurnisti 2 di mattina e 1 di pomeriggio diventano 1 e 2. -->
-                <div class="form-group" id="cambio-mode-group" style="display:none; background:#eff6ff; padding:12px; border-radius:10px; border:1px solid #bfdbfe;">
-                    <label style="color:#1e40af;">Che cambio vuoi fare?</label>
-                    <div style="display:flex; flex-direction:column; gap:4px;">
-                        <label class="checkbox-wrapper"><input type="radio" name="cambioMode" value="collega" checked> Scambio il turno con un collega</label>
-                        <label class="checkbox-wrapper"><input type="radio" name="cambioMode" value="passa"> Passo dalla mattina al pomeriggio (o dal pomeriggio alla mattina), senza collega</label>
-                    </div>
-                    <div id="cambioMoveHint" style="display:none; color:#1e40af; font-size:0.75rem; font-weight:600; margin-top:8px; line-height:1.45;"></div>
-                </div>
-
                 <div class="form-group" id="cambio-shifts-group" style="display:none; background:#eff6ff; padding:12px; border-radius:10px; border:1px solid #bfdbfe;">
                     <label style="color:#1e40af;" id="cambioShiftsTitle">Turni da scambiare quel giorno</label>
                     <div style="display:flex; gap:10px;">
@@ -669,6 +674,22 @@
                     </div>
                 </div>
 
+                <!-- Cambio notte: la tua notte e una delle notti del collega (dal programma turni) -->
+                <div class="form-group" id="cambio-notte-group" style="display:none; background:#eef2ff; padding:12px; border-radius:10px; border:1px solid #c7d2fe;">
+                    <label style="color:#3730a3;">La tua notte da cambiare</label>
+                    <select id="reqMyNight" class="form-control">
+                        <option value="" disabled selected>Caricamento notti...</option>
+                    </select>
+                    <label style="color:#3730a3; margin-top:12px;" id="reqOtherNightLabel">Notte del collega</label>
+                    <select id="reqOtherNight" class="form-control">
+                        <option value="" disabled selected>Scegli prima con chi fai il cambio</option>
+                    </select>
+                    <div id="night-swap-info" style="display:none; margin-top:10px; background:#fff; border:1px solid #c7d2fe; border-radius:8px; padding:10px; color:#312e81; font-size:0.8rem; font-weight:600; line-height:1.45;"></div>
+                    <div style="color:#64748b; font-size:0.72rem; font-weight:500; margin-top:8px;">
+                        Le notti sono quelle del programma turni di adesso. Con chi ha la notte il giorno prima o il giorno dopo della tua il cambio si fa con mattina + notte.
+                    </div>
+                </div>
+
                 <!-- Cambio turno con un Riposo: chi riposava lavora al posto dell'altro, che riposa.
                      Facoltativo: il giorno in cui il riposo viene restituito (lo scambio al contrario),
                      scelto fra i riposi che risultano nel programma turni. -->
@@ -678,6 +699,11 @@
                     <input type="date" id="reqReturnDate" class="form-control" style="display:none;">
                     <div class="riposo-preview" id="riposoPreview"></div>
                     <div class="riposo-hint">Se il riposo viene restituito in un altro giorno, sceglilo qui: quel giorno lo scambio si fa al contrario, nella stessa richiesta. Vale tra diurnisti o tra turnisti.</div>
+                </div>
+
+                <!-- Saldo: quanti giorni restano (dal programma turni) -->
+                <div class="form-group" id="saldo-group" style="display:none; background:#ecfdf5; padding:12px; border-radius:10px; border:1px solid #a7f3d0;">
+                    <div id="saldo-text" style="color:#065f46; font-size:0.82rem; font-weight:700; line-height:1.4;"></div>
                 </div>
 
                 <!-- Avviso approvazione -->
@@ -793,10 +819,19 @@
         const SAFE_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js";
-        import { getFirestore, collection, addDoc, setDoc, onSnapshot, deleteDoc, doc, updateDoc, query, orderBy, limit, where, getDocs, getDoc } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
+        import { getFirestore, collection, addDoc, setDoc, onSnapshot, deleteDoc, doc, updateDoc, query, orderBy, limit, where, getDocs, getDoc, deleteField } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
         import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-auth.js";
 
-        const firebaseConfig = {
+        const IS_INF = window.PORTALE_INF === true;
+        // Firebase del portale: autisti = progetto dell'app autisti, infermieri = progetto dell'app infermieri
+        const firebaseConfig = IS_INF ? {
+            apiKey: "AIzaSyDCycpsVJus8Mwd-AqaPORZIrFUIyo00VQ",
+            authDomain: "creazione-turni-118.firebaseapp.com",
+            projectId: "creazione-turni-118",
+            storageBucket: "creazione-turni-118.firebasestorage.app",
+            messagingSenderId: "389097635025",
+            appId: "1:389097635025:web:331564551f0e5190a199f0"
+        } : {
             apiKey: "AIzaSyAMX2ycf_6P3AcBvarVX4XNKbdposkuqgE",
             authDomain: "area-personale-autsocc-118-rsm.firebaseapp.com",
             projectId: "area-personale-autsocc-118-rsm",
@@ -804,20 +839,32 @@
             messagingSenderId: "910283994567",
             appId: "1:910283994567:web:d9c45b5f4b5a83b92595e2"
         };
+        // Dove stanno le richieste e i documenti dell'app turni nei due Firebase
+        const REQ_COLL = IS_INF ? "richieste_infermieri" : "richieste_turni";
+        // documenti dell'app turni ufficiale: autisti "admin_config/<nome>", infermieri "infermieri26_config/prova_<nome>"
+        // (l'app infermieri ufficiale usa ancora i documenti "prova_")
+        const APP_CFG_COLL = IS_INF ? "infermieri26_config" : "admin_config";
+        const APP_NS = IS_INF ? "prova_" : "";
+        const appDoc = name => doc(db, APP_CFG_COLL, APP_NS + name);
+        const USER_KEY = IS_INF ? 'infermieri_richieste_user_name' : '118_user_name';   // stesso dominio = stesso localStorage: chiavi separate
 
         const app = initializeApp(firebaseConfig);
         const db = getFirestore(app);
+        // Accesso anonimo prima di leggere e scrivere: se le regole chiedono un utente
+        // autenticato, senza questo ogni salvataggio verrebbe rifiutato.
+        const auth = getAuth(app);
+        const authReadyPromise = signInAnonymously(auth).catch(e => console.warn("Accesso anonimo non riuscito:", e));
 
         window.isAdmin = false;
         window.editingId = null;
         let requests = [];
         let savedNotes = [];
-        let currentUser = localStorage.getItem('118_user_name');
+        let currentUser = localStorage.getItem(USER_KEY);
         // L'app turni apre il portale con "?nome=BARBIERI" (chi è entrato nell'app) e, da un avviso,
-        // con "?richiesta=<id>": si entra con quel nome senza sceglierlo di nuovo e si apre quella
-        // richiesta. Prima questi due dati venivano ignorati (il portale infermieri li usava già).
+        // con "?richiesta=<id>": si entra con quel nome senza sceglierlo di nuovo e si apre quella richiesta.
         const identityFromParent = new URLSearchParams(location.search).get('nome');
         let pendingDeepLinkRequestId = new URLSearchParams(location.search).get('richiesta') || null;
+        // Chiamata dall'app turni quando il pannello è già aperto (stesso dominio).
         window.openDeepLinkRequest = function(id) { pendingDeepLinkRequestId = id; tryOpenPendingDeepLink(); };
         function tryOpenPendingDeepLink() {
             if (!pendingDeepLinkRequestId) return;
@@ -826,52 +873,45 @@
             pendingDeepLinkRequestId = null;
             window.openDetailModal(found.id);
         }
-        // nome dell'app -> voce del portale ("BARBIERI" -> "Barbieri", "CENTRALE" -> "Centrale 118");
-        // COORDINATORE, TEST, ospiti ecc. non hanno una voce: resta il nome già scelto qui.
-        function applyIdentityFromParent() {
-            if (!identityFromParent) return;
-            const k = String(identityFromParent).trim().toUpperCase().replace(/\s+/g, ' ');
-            const opts = [...document.querySelectorAll('#loginSelectName option')].map(o => o.value).filter(Boolean);
-            const match = (k === 'CENTRALE' || k === 'CENTRALE 118') ? 'Centrale 118' : opts.find(v => v.toUpperCase() === k);
-            if (!match || match === currentUser) return;
-            currentUser = match;
-            try { localStorage.setItem('118_user_name', match); } catch (e) {}
-        }
 
         // ============================================================
-        // REPERIBILITÀ OPERATORE — lette dal vivo da turni.xlsx (stesso file usato dal
-        // programma turni A.S. 26), per mostrare in "Cessione reperibilità" SOLO le date
-        // in cui l'operatore selezionato risulta effettivamente reperibile in calendario.
+        // TURNI E REPERIBILITÀ — letti dal programma turni (calendario su Firebase, un documento
+        // per mese) oppure, se l'app è ancora in modalità Excel o Firebase non risponde, dal file
+        // Excel come prima. Servono per: elenco delle proprie reperibilità da cedere, controllo dei
+        // cambi turno, riposi, notti e giorni di lavoro.
+        // Chiavi delle date sempre complete "AAAA-MM-GG" (Gennaio 2026 e 2027 non si confondono).
         // ============================================================
         const REP_MONTH_NUM = { "GENNAIO":1, "FEBBRAIO":2, "MARZO":3, "APRILE":4, "MAGGIO":5, "GIUGNO":6, "LUGLIO":7, "AGOSTO":8, "SETTEMBRE":9, "OTTOBRE":10, "NOVEMBRE":11, "DICEMBRE":12 };
         const REP_MONTH_NAME = ["", "Gennaio","Febbraio","Marzo","Aprile","Maggio","Giugno","Luglio","Agosto","Settembre","Ottobre","Novembre","Dicembre"];
-        const REP_ROWS = [29, 30, 31, 32]; // [00-07, 07-13, 13-20, 20-00], stesse righe dell'Excel usate dal programma turni
-        // Anno: letto dal file turni (cella A1, es. 2026); quando i mesi ricominciano da
-        // Gennaio (es. "GENNAIO 2027" in fondo al file) si passa all'anno dopo. Le chiavi
-        // dei dati sono date complete "AAAA-MM-GG", così Gennaio 2026 e 2027 non si confondono.
+        const REP_ROWS = [29, 30, 31, 32]; // autisti: [00-07, 07-13, 13-20, 20-00], righe dell'Excel turni
         let REP_YEAR = new Date().getFullYear();
-        // Mesi dell'app autisti da leggere: anno in corso e successivo (a gennaio anche il precedente).
+        // Mesi da leggere: anno in corso e successivo (a gennaio anche il precedente).
         const REP_YEARS = (new Date().getMonth() === 0 ? [REP_YEAR - 1] : []).concat([REP_YEAR, REP_YEAR + 1]);
         const isoOf = (y, m, d) => y + "-" + String(m).padStart(2, "0") + "-" + String(d).padStart(2, "0");
-        let REPERIBILITA_R = {};      // "mese_giorno" -> [fascia0..fascia3], grezzo da Excel
+        let REPERIBILITA_R = {};      // "AAAA-MM-GG" -> [fascia0..fascia3] (fascia2 = titolare)
         let repDataLoaded = false;
         let repDataLoadPromise = null;
-        let SHIFT_MATRIX_R = {}; // "anno_mese_giorno" -> { NOMEAUTISTA: "M"|"P"|"N"|... (grezzo dall'Excel) }
+        let SHIFT_MATRIX_R = {};      // "AAAA-MM-GG" -> { NOME: "M"|"P"|"N"|"M/R"|... (grezzo) }
+        let SHIFT_SUB_R = {};         // "AAAA-MM-GG" -> { NOME: assenza (subV) } se il turno ha un'assenza
+        // Titolari salvati dal programma turni infermieri (documento "reperibilita", mappa "turni"; "" = eliminata)
+        let REP_TURNI_FS_R = {};
+        // "/R" nella casella del turno = titolare (Excel). Nel calendario su Firebase degli infermieri no:
+        // lì vale solo il documento "reperibilita".
+        let REP_FROM_CELLS = true;
+        // Nominativi: autisti = elenco fisso; infermieri = ricostruito dal programma turni a ogni apertura
         const KNOWN_DRIVER_NAMES_R = ['BARBIERI','PAZZAGLIA','BIANCHI','SARTI','GHIOTTI','BERARDI','MICHELOTTI','VOLPINI','FABBRI'];
+        let OPERATOR_NAMES_R = IS_INF ? [] : KNOWN_DRIVER_NAMES_R.slice();
 
         function normalizeRepNameR(name) {
             if (!name) return "";
             let n = name.toString().toUpperCase().trim();
-            if (n.startsWith("MICHELOT")) return "MICHELOTTI";
+            if (!IS_INF && n.startsWith("MICHELOT")) return "MICHELOTTI";
             return n.replace(/\.$/, "");
         }
+        const isKnownName = n => IS_INF ? OPERATOR_NAMES_R.includes(n) : KNOWN_DRIVER_NAMES_R.includes(n);
 
-        // Estrae dal foglio grezzo la riga di ciascuno dei 9 autisti noti (colonna B).
-        // Ancorato all'elenco noto (non a "qualsiasi stringa lunga in colonna B") apposta:
-        // il foglio contiene anche altre righe di riepilogo/servizio più in basso, e un
-        // match generico rischiava di agganciarsi alla riga sbagliata, leggendo il turno
-        // di un altro autista al posto di quello richiesto. Prende solo la PRIMA riga
-        // trovata per ciascun nome, per evitare ambiguità in caso di righe duplicate.
+        // Autisti: dal foglio grezzo la riga di ciascuno dei 9 autisti noti (colonna B), solo la
+        // PRIMA riga per nome (il foglio ha anche righe di riepilogo più in basso).
         function extractDriverRowsFromRaw(raw) {
             const driverRows = [];
             const found = new Set();
@@ -891,9 +931,29 @@
             }
             return driverRows;
         }
+        // Infermieri: la riga di ciascun infermiere (colonna B) sotto la riga dei giorni, scartando
+        // le righe di servizio/legenda — stessa pulizia del programma Turni Infermieri.
+        function extractNurseRowsFromRaw(raw, daysRowIdx) {
+            const nurseRows = [];
+            const found = new Set();
+            for (let r = daysRowIdx + 1; r < raw.length; r++) {
+                if (!raw[r]) continue;
+                const cellName = raw[r][1];
+                if (!cellName || typeof cellName !== 'string' || cellName.trim().length <= 2) continue;
+                let n = cellName.trim().toUpperCase();
+                if (n === "NAN" || found.has(n)) continue;
+                const clean = n.replace(/\s+/g, '');
+                if (clean.includes("P/PN") || clean.includes("P.S.") || clean.includes("1>7") || clean.includes("1-7") ||
+                    clean.includes("ORA") || clean.includes("CONGEDO") || clean.includes("MALATTIA") ||
+                    clean.includes("FERIE") || clean.includes("RECUPERO") || clean.includes("LEGENDA") ||
+                    /^[A-Z]{1,2}-/.test(clean)) continue;
+                found.add(n);
+                nurseRows.push({ name: n, idx: r });
+            }
+            return nurseRows;
+        }
 
-        // Ritorna il codice turno (M/P/N/R/...) di un operatore in una data precisa, letto
-        // dalla matrice caricata da Excel. "" se non trovato o dato non ancora caricato.
+        // Codice turno (M/P/N/R/...) di un operatore in una data, "" se non trovato o non ancora caricato.
         function getShiftCodeFor(operatorName, iso) {
             const dayData = SHIFT_MATRIX_R[iso];
             if (!dayData) return "";
@@ -903,39 +963,45 @@
             }
             return "";
         }
+        function getShiftSubFor(operatorName, iso) {
+            const dayData = SHIFT_SUB_R[iso];
+            return dayData ? (dayData[normalizeRepNameR(operatorName)] || "") : "";
+        }
 
-        // Normalizza un codice turno grezzo (es. "m", "MAT", "6:30-13:15"...) in una sigla
-        // semplice M/P/N/R/SM per il confronto in fase di validazione cambio turno.
+        // Codice turno grezzo (es. "m", "MAT", "M/R"...) in una sigla semplice M/P/N/R/SM.
         function normalizeShiftCodeR(val) {
             if (!val) return "";
             const u = val.toString().toUpperCase().trim();
-            const first = u.charAt(0);
-            if (u.startsWith("M") || first === 'm') return "M";
-            if (u.startsWith("P") || first === 'p') return "P";
+            if (u.startsWith("M")) return "M";
+            if (u.startsWith("P")) return "P";
             if (u.startsWith("N")) return "N";
             if (u.startsWith("R")) return "R";
             if (u.startsWith("S")) return "SM";
             return "";
         }
 
-        // Carica turni.xlsx dal programma turni ufficiale e ricostruisce sia REPERIBILITA_R
-        // (righe 29-32) sia SHIFT_MATRIX_R (turno di ogni autista in ogni giorno, usato per
-        // validare i Cambi Turno prima di applicarli in automatico).
-        // Da quando l'app autisti fa i turni "solo dall'app" (dataSource = 'firebase'), turni.xlsx
-        // non si aggiorna più: turni e titolari di reperibilità si leggono dal Firebase dell'app
-        // (un documento per mese "turni_AAAA-MM" e il documento "reperibilita"), in sola lettura.
-        // Se l'app è ancora in modalità Excel o Firebase non risponde, si legge turni.xlsx come prima.
-        const AUT_FB_NS = '';   // documenti dell'app autisti ufficiale ("settings", "turni_…", "reperibilita"), nello stesso Firebase del portale
+        // Da quando l'app fa i turni "solo dall'app" (dataSource = 'firebase'), il file Excel non si
+        // aggiorna più: turni (e per gli autisti i titolari di reperibilità) si leggono dal Firebase
+        // dell'app, in sola lettura (un documento per mese "turni_AAAA-MM").
         async function loadTurniFromApp() {
-            // stesso Firebase del portale (area-personale-autsocc-118-rsm): accesso anonimo solo se le regole lo chiedono
-            try { const auth = getAuth(app); if (!auth.currentUser) await signInAnonymously(auth); } catch (e) {}
-            const ref = name => doc(db, "admin_config", AUT_FB_NS + name);
-            const st = await getDoc(ref("settings"));
+            try { await authReadyPromise; } catch (e) {}
+            const st = await getDoc(appDoc("settings"));
             if (!st.exists() || st.data().dataSource !== 'firebase') return false;
-            const shiftMatrix = {}, rep = {};
+            if (IS_INF) {
+                // elenco infermieri dalle impostazioni dell'app (nomi base + aggiunti - tolti)
+                const oc = st.data().operatorConfig || {}, removed = oc.removed || {};
+                const names = [...new Set((Array.isArray(oc.baseNames) ? oc.baseNames : [])
+                    .concat((Array.isArray(oc.added) ? oc.added : []).map(o => o && o.name))
+                    .filter(n => n && !removed[n])
+                    .map(n => normalizeRepNameR(n))
+                    .filter(n => n.length > 2 && n !== "TEST" && n !== "COORDINATORE"))];
+                if (!names.length) return false;
+                OPERATOR_NAMES_R = names;
+            }
+            const shiftMatrix = {}, shiftSub = {}, rep = {};
             const list = [];
             REP_YEARS.forEach(y => { for (let m = 1; m <= 12; m++) list.push({ y, id: "turni_" + y + "-" + String(m).padStart(2, "0") }); });
-            const months = await Promise.all(list.map(x => getDoc(ref(x.id)).then(d => ({ y: x.y, d })).catch(() => null)));
+            const months = await Promise.all(list.map(x => getDoc(appDoc(x.id)).then(d => ({ y: x.y, d })).catch(() => null)));
             months.forEach(x => {
                 const d = x && x.d;
                 if (!d || !d.exists()) return;
@@ -946,117 +1012,190 @@
                     if (at !== -1) { y = parseInt(k0.slice(at + 1)); k = k0.slice(0, at); if (isNaN(y)) return; }
                     const i = k.indexOf("__"); if (i === -1) return;
                     const name = normalizeRepNameR(k.slice(0, i));
-                    if (!KNOWN_DRIVER_NAMES_R.includes(name)) return;
+                    if (!isKnownName(name)) return;
                     const rest = k.slice(i + 2), j = rest.lastIndexOf("-");
                     const mNum = REP_MONTH_NUM[rest.slice(0, j)], day = parseInt(rest.slice(j + 1));
                     if (!mNum || isNaN(day)) return;
                     const c = cells[k0] || {}, key = isoOf(y, mNum, day);
                     (shiftMatrix[key] = shiftMatrix[key] || {})[name] = (c.v || "").toString().trim();
+                    const sub = String(c.subV || "").trim();
+                    if (sub) (shiftSub[key] = shiftSub[key] || {})[name] = sub;
                 });
             });
-            // titolare della reperibilità di ogni giorno: nell'app non sta più nel turno ("M/R") ma qui
-            const rd = await getDoc(ref("reperibilita")).catch(() => null);
-            const turni = rd && rd.exists() ? (rd.data().turni || {}) : {};
-            Object.keys(turni).forEach(iso => {
-                const p = iso.split("-").map(Number); if (p.length !== 3 || p.some(isNaN) || !turni[iso]) return;
-                rep[isoOf(p[0], p[1], p[2])] = ["", "", normalizeRepNameR(turni[iso]), ""];
+            if (!IS_INF) {
+                // autisti: titolare della reperibilità di ogni giorno (documento "reperibilita")
+                const rd = await getDoc(appDoc("reperibilita")).catch(() => null);
+                const turni = rd && rd.exists() ? (rd.data().turni || {}) : {};
+                Object.keys(turni).forEach(iso => {
+                    const p = iso.split("-").map(Number); if (p.length !== 3 || p.some(isNaN) || !turni[iso]) return;
+                    rep[isoOf(p[0], p[1], p[2])] = ["", "", normalizeRepNameR(turni[iso]), ""];
+                });
+            }
+            REPERIBILITA_R = rep;
+            SHIFT_MATRIX_R = shiftMatrix;
+            SHIFT_SUB_R = shiftSub;
+            REP_FROM_CELLS = !IS_INF;
+            repDataLoaded = true;
+            return true;
+        }
+
+        // Legge il file Excel come righe grezze (raw[riga][colonna])
+        async function loadExcelRaw(url, sheetName) {
+            const resp = await fetch(url + "?v=" + Date.now());
+            if (!resp.ok) throw new Error("File turni non raggiungibile");
+            const buffer = await resp.arrayBuffer();
+            const workbook = new ExcelJS.Workbook();
+            await workbook.xlsx.load(buffer);
+            const ws = (sheetName && workbook.getWorksheet(sheetName)) || workbook.worksheets[0];
+            const raw = [];
+            ws.eachRow({ includeEmpty: true }, (row, rowNumber) => {
+                const rowData = [];
+                row.eachCell({ includeEmpty: true }, (cell, colNumber) => {
+                    let val = cell.value;
+                    if (typeof val === 'object' && val !== null) val = val.result || (val.richText && val.richText[0] && val.richText[0].text) || "";
+                    rowData[colNumber] = val;
+                });
+                raw[rowNumber] = rowData;
             });
+            return raw;
+        }
+
+        // Autisti: turni.xlsx (Foglio2), righe 29-32 per le fasce di reperibilità.
+        async function loadExcelAutisti() {
+            const raw = await loadExcelRaw("https://centrale118rsm-code.github.io/Turni-Autisti-2026-Rsm/turni.xlsx", "Foglio2");
+            const rowGiorno = raw[2];
+            const rowMese = raw[1];
+            const repRowsData = REP_ROWS.map(r => raw[r] || null);
+            const driverRows = extractDriverRowsFromRaw(raw);
+            if (!rowGiorno || repRowsData.some(r => !r)) {
+                console.warn("⚠️ Reperibilità: righe 29-32 non trovate nel file turni.");
+                return;
+            }
+            let currentMonth = "";
+            const a1 = parseInt(rowMese && rowMese[1]);
+            let year = (a1 > 2000 && a1 < 2100) ? a1 : REP_YEAR, lastM = 0, explicitYear = null;
+            const rep = {};
+            const shiftMatrix = {};
+            for (let c = 2; c < rowGiorno.length; c++) {
+                const cellDay = rowGiorno[c];
+                const cellMese = rowMese ? rowMese[c] : null;
+                if (cellMese && typeof cellMese === 'string') {
+                    const up = cellMese.toUpperCase();
+                    const found = Object.keys(REP_MONTH_NUM).find(n => up.includes(n));
+                    if (found) {
+                        currentMonth = found;
+                        const ym = up.match(/20\d\d/);
+                        explicitYear = ym ? parseInt(ym[0]) : null;
+                    }
+                }
+                const dayNum = cellDay ? parseInt(cellDay) : null;
+                if (dayNum && !isNaN(dayNum)) {
+                    const mNum = REP_MONTH_NUM[currentMonth];
+                    if (!mNum) continue;
+                    if (explicitYear) year = explicitYear;
+                    else if (mNum < lastM) year++;
+                    lastM = mNum;
+                    const key = isoOf(year, mNum, dayNum);
+                    const fasce = repRowsData.map(rowArr => {
+                        const v = rowArr[c];
+                        return v ? v.toString().trim().toUpperCase() : "";
+                    });
+                    if (fasce.some(f => f !== "")) rep[key] = fasce;
+                    const dayShifts = {};
+                    driverRows.forEach(dr => {
+                        const v = raw[dr.idx] ? raw[dr.idx][c] : null;
+                        dayShifts[dr.name] = v ? v.toString().trim() : "";
+                    });
+                    shiftMatrix[key] = dayShifts;
+                }
+            }
+            if (a1 > 2000 && a1 < 2100) REP_YEAR = a1;
             REPERIBILITA_R = rep;
             SHIFT_MATRIX_R = shiftMatrix;
             repDataLoaded = true;
-            return true;
+        }
+
+        // Infermieri: infermieri.xlsx in formato "orizzontale" (una riga per operatore, colonne = giorni
+        // dell'anno); la reperibilità è dentro la cella del turno ("M/R", "P/R", "N/R"...).
+        const XLSX_FIRST_YEAR = 2026;   // infermieri.xlsx (fermo da ottobre) parte dal 2026
+        async function loadExcelInfermieri() {
+            const raw = await loadExcelRaw("https://centrale118rsm-code.github.io/Turni-Infermieri-2026/infermieri.xlsx", null);
+            // riga dei giorni: la prima con più di 20 celle numeriche
+            let daysRowIdx = -1;
+            for (let r = 1; r < raw.length; r++) {
+                if (!raw[r]) continue;
+                let countNums = 0;
+                for (let c = 1; c < raw[r].length; c++) {
+                    const v = raw[r][c];
+                    if (v !== undefined && v !== null && !isNaN(parseInt(v)) && parseInt(v) > 0) countNums++;
+                }
+                if (countNums > 20) { daysRowIdx = r; break; }
+            }
+            if (daysRowIdx === -1) { console.warn("⚠️ Turni infermieri: riga giorni non trovata."); return; }
+            const nurseRows = extractNurseRowsFromRaw(raw, daysRowIdx);
+            if (nurseRows.length === 0) { console.warn("⚠️ Turni infermieri: nessun nominativo trovato."); return; }
+            const rowGiorno = raw[daysRowIdx];
+            const rowMese = raw[1];
+            let currentMonth = "";
+            const shiftMatrix = {}, rep = {};
+            let prevMNum = 0, xlYear = XLSX_FIRST_YEAR;
+            for (let c = 2; c < rowGiorno.length; c++) {
+                const cellMese = rowMese ? rowMese[c] : null;
+                if (cellMese && typeof cellMese === 'string') {
+                    const txt = cellMese.toUpperCase();
+                    const pure = txt.replace(/[^A-Z]/g, '');
+                    if (REP_MONTH_NUM[pure] !== undefined) currentMonth = pure;
+                    else for (const mn in REP_MONTH_NUM) if (txt.includes(mn)) { currentMonth = mn; break; }
+                }
+                const dayVal = rowGiorno[c] ? parseInt(rowGiorno[c]) : null;
+                if (!dayVal || isNaN(dayVal) || dayVal === 0) continue;
+                const mNum = REP_MONTH_NUM[currentMonth];
+                if (!mNum) continue;
+                if (mNum < prevMNum) xlYear++;   // gennaio dell'anno dopo in fondo al file
+                prevMNum = mNum;
+                const key = isoOf(xlYear, mNum, dayVal), dayShifts = {};
+                nurseRows.forEach(nr => {
+                    const v = raw[nr.idx] ? raw[nr.idx][c] : null;
+                    dayShifts[nr.name] = (v !== undefined && v !== null) ? v.toString().trim() : "";
+                });
+                shiftMatrix[key] = dayShifts;
+            }
+            OPERATOR_NAMES_R = nurseRows.map(n => n.name);
+            REPERIBILITA_R = rep;
+            SHIFT_MATRIX_R = shiftMatrix;
+            repDataLoaded = true;
         }
 
         async function loadReperibilitaData() {
             if (repDataLoadPromise) return repDataLoadPromise;
             repDataLoadPromise = (async () => {
                 try {
-                    if (await loadTurniFromApp()) return;
+                    if (await loadTurniFromApp()) { populateNameSelects(); return; }
                 } catch (e) {
-                    console.warn("Turni dall'app autisti non leggibili, uso turni.xlsx:", e);
+                    console.warn("Turni dall'app non leggibili, uso il file Excel:", e);
                 }
                 try {
-                    const resp = await fetch("https://centrale118rsm-code.github.io/Turni-Autisti-2026-Rsm/turni.xlsx?v=" + Date.now());
-                    if (!resp.ok) throw new Error("File turni non raggiungibile");
-                    const buffer = await resp.arrayBuffer();
-                    const workbook = new ExcelJS.Workbook();
-                    await workbook.xlsx.load(buffer);
-                    const ws = workbook.getWorksheet("Foglio2") || workbook.worksheets[0];
-                    const raw = [];
-                    ws.eachRow({ includeEmpty: true }, (row, rowNumber) => {
-                        const rowData = [];
-                        row.eachCell({ includeEmpty: true }, (cell, colNumber) => {
-                            let val = cell.value;
-                            if (typeof val === 'object' && val !== null) val = val.result || "";
-                            rowData[colNumber] = val;
-                        });
-                        raw[rowNumber] = rowData;
-                    });
-
-                    const rowGiorno = raw[2];
-                    const rowMese = raw[1];
-                    const repRowsData = REP_ROWS.map(r => raw[r] || null);
-                    const driverRows = extractDriverRowsFromRaw(raw);
-                    if (!rowGiorno || repRowsData.some(r => !r)) {
-                        console.warn("⚠️ Reperibilità: righe 29-32 non trovate nel file turni.");
-                        return;
-                    }
-                    let currentMonth = "";
-                    const a1 = parseInt(rowMese && rowMese[1]);
-                    let year = (a1 > 2000 && a1 < 2100) ? a1 : REP_YEAR, lastM = 0, explicitYear = null;
-                    const rep = {};
-                    const shiftMatrix = {};
-                    for (let c = 2; c < rowGiorno.length; c++) {
-                        const cellDay = rowGiorno[c];
-                        const cellMese = rowMese ? rowMese[c] : null;
-                        if (cellMese && typeof cellMese === 'string') {
-                            const up = cellMese.toUpperCase();
-                            const found = Object.keys(REP_MONTH_NUM).find(n => up.includes(n));
-                            if (found) {
-                                currentMonth = found;
-                                const ym = up.match(/20\d\d/);
-                                explicitYear = ym ? parseInt(ym[0]) : null;
-                            }
-                        }
-                        const dayNum = cellDay ? parseInt(cellDay) : null;
-                        if (dayNum && !isNaN(dayNum)) {
-                            const mNum = REP_MONTH_NUM[currentMonth];
-                            if (!mNum) continue;
-                            if (explicitYear) year = explicitYear;
-                            else if (mNum < lastM) year++;
-                            lastM = mNum;
-                            const key = isoOf(year, mNum, dayNum);
-                            const fasce = repRowsData.map(rowArr => {
-                                const v = rowArr[c];
-                                return v ? v.toString().trim().toUpperCase() : "";
-                            });
-                            if (fasce.some(f => f !== "")) {
-                                rep[key] = fasce;
-                            }
-                            const dayShifts = {};
-                            driverRows.forEach(dr => {
-                                const v = raw[dr.idx] ? raw[dr.idx][c] : null;
-                                dayShifts[dr.name] = v ? v.toString().trim() : "";
-                            });
-                            shiftMatrix[key] = dayShifts;
-                        }
-                    }
-                    if (a1 > 2000 && a1 < 2100) REP_YEAR = a1;
-                    REPERIBILITA_R = rep;
-                    SHIFT_MATRIX_R = shiftMatrix;
-                    repDataLoaded = true;
+                    if (IS_INF) await loadExcelInfermieri(); else await loadExcelAutisti();
                 } catch (e) {
-                    console.error("Errore caricamento reperibilità:", e);
+                    console.error("Errore caricamento turni:", e);
                 }
+                populateNameSelects();
             })();
             return repDataLoadPromise;
         }
 
-        // Titolare della reperibilità che parte il giorno mNum_day: chi ha "/R" nel proprio turno
-        // (es. M/R). Chi riceve la fascia 13:00-20:00 con una cessione NON diventa titolare (era una
-        // regola del file Excel, non serve più). Solo nei giorni senza nessun "/R" vale la fascia 13-20.
+        // Infermieri: titolari salvati dal programma turni (precedenza sull'Excel), in tempo reale.
+        if (IS_INF) authReadyPromise.then(() => onSnapshot(doc(db, "infermieri26_config", "reperibilita"), (snap) => {
+            const t = snap.exists() ? (snap.data().turni || {}) : {};
+            REP_TURNI_FS_R = (t && typeof t === 'object') ? t : {};
+        }, (err) => console.error("Errore lettura reperibilità:", err)));
+
+        // Titolare della reperibilità che parte (alle 13:00) il giorno "AAAA-MM-GG": quello salvato dal
+        // programma turni (infermieri), altrimenti chi ha "/R" nel proprio turno (es. M/R), altrimenti
+        // la fascia 13-20. Chi riceve la fascia 13:00-20:00 con una cessione NON diventa titolare.
         function getRepTitolareR(key) {
-            const dayShifts = SHIFT_MATRIX_R[key] || {};
+            if (Object.prototype.hasOwnProperty.call(REP_TURNI_FS_R, key)) return normalizeRepNameR(REP_TURNI_FS_R[key] || "");
+            const dayShifts = REP_FROM_CELLS ? (SHIFT_MATRIX_R[key] || {}) : {};
             for (const n in dayShifts) {
                 if (/\/\s*R/i.test(String(dayShifts[n] || ""))) return normalizeRepNameR(n);
             }
@@ -1064,20 +1203,19 @@
             return fasce && fasce[2] ? normalizeRepNameR(fasce[2]) : "";
         }
 
-        // Ritorna, per un operatore, l'elenco ordinato delle date in cui è TITOLARE di un
-        // turno di reperibilità ("/R" nel suo turno) — sono le uniche date che ha
-        // davvero senso poter "cedere", raggruppate per mese. Sono ammesse solo le date da
-        // UNA SETTIMANA INDIETRO rispetto a oggi in poi (non oltre, non tutto lo storico).
+        // Date in cui l'operatore è TITOLARE di una reperibilità — le sole che ha senso cedere —
+        // da UNA SETTIMANA INDIETRO rispetto a oggi in poi.
         function getMyReperibilitaDates(operatorName) {
             const nNorm = normalizeRepNameR(operatorName);
             const out = [];
             const minDate = new Date();
             minDate.setHours(0, 0, 0, 0);
             minDate.setDate(minDate.getDate() - 7); // limite: una settimana indietro da oggi
-            const keys = new Set(Object.keys(REPERIBILITA_R).concat(Object.keys(SHIFT_MATRIX_R)));
+            const keys = new Set(Object.keys(REPERIBILITA_R).concat(Object.keys(SHIFT_MATRIX_R), Object.keys(REP_TURNI_FS_R)));
             for (const key of keys) {
                 if (getRepTitolareR(key) !== nNorm) continue;
                 const [y, mNum, day] = key.split("-").map(Number);
+                if (!y || !mNum || !day) continue;
                 const dateObj = new Date(y, mNum - 1, day);
                 if (dateObj < minDate) continue; // troppo vecchia: più di una settimana fa
                 out.push({ y, mNum, day, iso: key });
@@ -1086,6 +1224,67 @@
             return out;
         }
 
+        // Riporta un nome in Title Case (es. "ROSSI" -> "Rossi")
+        function titleCase(n) {
+            return (n || "").replace(/\w\S*/g, w => w.charAt(0) + w.substring(1).toLowerCase());
+        }
+        // Popola i tre menu (login, operatore, con chi fai il cambio) con l'elenco operatori,
+        // tenendo il valore già scelto se c'è ancora.
+        function populateNameSelects() {
+            const names = OPERATOR_NAMES_R.slice().sort();
+            [
+                { id: 'loginSelectName', extra: [
+                    { value: 'Centrale 118', label: '💻 Centrale 118 (Account Condiviso)' },
+                    { value: 'Ospite', label: '👤 Ospite (può scegliere l\'operatore ad ogni richiesta)' }
+                ] },
+                { id: 'reqName', extra: [] },
+                { id: 'reqNameSwap', extra: [] }
+            ].forEach(cfg => {
+                const sel = document.getElementById(cfg.id);
+                if (!sel) return;
+                const prevValue = sel.value;
+                const placeholder = sel.querySelector('option[value=""]');
+                if (placeholder && cfg.id === 'loginSelectName') placeholder.textContent = 'Scegli...';
+                sel.innerHTML = '';
+                if (placeholder) sel.appendChild(placeholder);
+                names.forEach(n => {
+                    const opt = document.createElement('option');
+                    opt.value = titleCase(n);
+                    opt.textContent = titleCase(n);
+                    sel.appendChild(opt);
+                });
+                cfg.extra.forEach(e => {
+                    const opt = document.createElement('option');
+                    opt.value = e.value; opt.textContent = e.label;
+                    sel.appendChild(opt);
+                });
+                if (prevValue && Array.from(sel.options).some(o => o.value === prevValue)) sel.value = prevValue;
+            });
+            tryAutoLoginFromParent();
+        }
+
+        // Nome arrivato dall'app turni ("?nome=BARBIERI"): si entra con quel nome senza sceglierlo
+        // di nuovo. "CENTRALE" = Centrale 118, "OSPITE" = Ospite; COORDINATORE, TEST ecc. non hanno
+        // una voce: resta il login (o il nome già scelto qui).
+        function tryAutoLoginFromParent() {
+            if (!identityFromParent) return;
+            const k = normalizeRepNameR(identityFromParent).replace(/\s+/g, ' ');
+            let name = null;
+            if (k === 'CENTRALE' || k === 'CENTRALE 118') name = 'Centrale 118';
+            else if (k === 'OSPITE') name = 'Ospite';
+            else { const match = OPERATOR_NAMES_R.find(n => normalizeRepNameR(n) === k); if (match) name = titleCase(match); }
+            if (!name || name === currentUser) return;
+            try { localStorage.setItem(USER_KEY, name); } catch (e) {}
+            currentUser = name;
+            if (typeof updateHeaderName === 'function') updateHeaderName(currentUser);
+            enableFab();
+            const lm = document.getElementById('login-modal');
+            if (lm && lm.style.display === 'flex') {
+                lm.style.opacity = '0';
+                setTimeout(() => { lm.style.display = 'none'; if (typeof checkFirstVisitAndShowGuide === 'function') checkFirstVisitAndShowGuide(); }, 300);
+            }
+            if (window.renderRequests) try { window.renderRequests(); } catch (e) {}
+        }
         // Popola il <select id="repDateSelect"> con le date reperibilità dell'operatore
         // selezionato in "Operatore", raggruppate per mese come richiesto.
         async function populateRepDateSelect(keepValue) {
@@ -1096,7 +1295,7 @@
             emptyMsg.style.display = 'none';
 
             const operatorName = document.getElementById('reqName').value || currentUser;
-            if (!operatorName || operatorName === 'Centrale 118') {
+            if (!operatorName || operatorName === 'Centrale 118' || operatorName === 'Ospite') {
                 sel.innerHTML = '<option value="" disabled selected>Seleziona prima l\'operatore</option>';
                 return;
             }
@@ -1131,7 +1330,7 @@
                 }
                 const opt = document.createElement('option');
                 opt.value = d.iso;
-                opt.textContent = String(d.day).padStart(2, "0") + " " + REP_MONTH_NAME[d.mNum];
+                opt.textContent = String(d.day).padStart(2, "0") + " " + REP_MONTH_NAME[d.mNum] + " (dalle 13:00)";
                 currentOptgroup.appendChild(opt);
             });
             if (keepValue) sel.value = keepValue;
@@ -1226,9 +1425,24 @@
             row.style.marginTop = move ? '10px' : '';
             if (move) { const h = document.getElementById('cambioMoveHint'); h.parentNode.insertBefore(row, h); }   // il giorno dentro il riquadro, sopra la risposta
             else if (moveDateAnchor.nextSibling !== row) moveDateAnchor.parentNode.insertBefore(row, moveDateAnchor.nextSibling);
+            const night = cambioIsNight(), nightBox = document.getElementById('cambio-notte-group');
+            const myN = document.getElementById('reqMyNight'), otN = document.getElementById('reqOtherNight');
+            nightBox.style.display = night ? 'block' : 'none'; myN.required = night; otN.required = night;
             if (!isCambio) return;
+            // cambio notte: la data è la tua notte (scelta nel riquadro), niente turni da indicare
+            document.getElementById('date-from-group').style.display = night ? 'none' : 'block';
+            document.getElementById('reqDateFrom').required = !night;
             const swapGroup = document.getElementById('swap-group'), swapSel = document.getElementById('reqNameSwap');
             swapGroup.style.display = move ? 'none' : 'block'; swapSel.required = !move;
+            if (night) {
+                shifts.style.display = 'none';
+                document.getElementById('reqMyShift').required = false; document.getElementById('reqOtherShift').required = false;
+                document.getElementById('cambioMoveHint').style.display = 'none';
+                populateNightSelects();
+                updateRiposoVisibility();
+                return;
+            }
+            document.getElementById('reqMyShift').required = true;
             document.getElementById('reqOtherShiftBox').style.display = move ? 'none' : '';
             document.getElementById('reqOtherShift').required = !move;
             document.getElementById('cambioShiftsTitle').textContent = move ? 'Il tuo turno quel giorno' : 'Turni da scambiare quel giorno';
@@ -1274,7 +1488,7 @@
         function updateRiposoVisibility() {
             const t = document.getElementById('reqType').value;
             const ro = riposoRoles();
-            const show = t === 'cambio_turno' && ro.isR && !ro.both && !cambioIsMove();
+            const show = t === 'cambio_turno' && ro.isR && !ro.both && !cambioIsMove() && !cambioIsNight();
             const box = document.getElementById('riposo-group');
             const was = box.style.display === 'block';
             box.style.display = show ? 'block' : 'none';
@@ -1338,6 +1552,103 @@
             return out;
         }
 
+        // ============================================================
+        // CAMBIO NOTTE: la tua notte e una delle notti del collega, in giorni diversi, lette dal
+        // programma turni (solo notti vere, senza assenze).
+        // ============================================================
+        const pad2 = n => String(n).padStart(2, "0");
+        function isoTodayR() { const d = new Date(); return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()); }
+        // Notti di un operatore da oggi in avanti
+        function nightsOf(name) {
+            const today = isoTodayR();
+            return Object.keys(SHIFT_MATRIX_R).filter(iso => iso >= today && !getShiftSubFor(name, iso) &&
+                /^N(\/|$)/.test(String(getShiftCodeFor(name, iso) || "").toUpperCase().replace(/\s+/g, ""))).sort();
+        }
+        function nightLabel(iso) {
+            if (!iso) return "";
+            const [y, m, d] = iso.split("-").map(Number);
+            return new Date(y, m - 1, d).toLocaleDateString("it-IT", { weekday: "short", day: "numeric", month: "long" });
+        }
+        // 'after' = il collega ha la notte il giorno dopo la mia, 'before' = il giorno prima, 'swap' = altri giorni
+        function nightRel(myIso, otherIso) {
+            const t = s => { const [y, m, d] = s.split("-").map(Number); return Date.UTC(y, m - 1, d); };
+            const diff = Math.round((t(otherIso) - t(myIso)) / 86400000);
+            return diff === 1 ? "after" : diff === -1 ? "before" : "swap";
+        }
+        function nightHowText(r) {
+            const me = r.name || "tu", other = r.swapWith || "il collega", my = nightLabel(r.dateFrom), his = nightLabel(r.otherDate);
+            const kind = r.nightSwapKind || nightRel(r.dateFrom, r.otherDate);
+            if (kind === "after") return `${other} fa mattina + notte ${my}. ${me} ha riposo ${my} e fa la notte di ${his}. Mattine e notti restano coperte.`;
+            if (kind === "before") return `${me} fa mattina + notte ${his}. ${other} ha riposo ${his} e fa la notte di ${my}. Mattine e notti restano coperte.`;
+            return `Scambio di notti: ${me} fa la notte di ${his}, ${other} fa la notte di ${my}. Smonti e riposi intorno li sistema il coordinatore.`;
+        }
+        function cambioIsNight() {
+            const r = document.querySelector('input[name="cambioMode"]:checked');
+            return document.getElementById('reqType').value === 'cambio_turno' && !!r && r.value === 'notte';
+        }
+        function fillNightSelect(sel, list, placeholder, extraLabel, firstGroup) {
+            const prev = sel.value;
+            sel.innerHTML = "";
+            const ph = document.createElement('option'); ph.value = ""; ph.disabled = true; ph.selected = true; ph.textContent = placeholder;
+            sel.appendChild(ph);
+            const groups = [];
+            if (firstGroup && firstGroup.list.length) groups.push({ label: firstGroup.label, list: firstGroup.list });
+            list.forEach(iso => {
+                const [y, m] = iso.split("-").map(Number), label = REP_MONTH_NAME[m] + " " + y;
+                let g = groups.find(x => x.label === label); if (!g) groups.push(g = { label, list: [] });
+                g.list.push(iso);
+            });
+            groups.forEach(g => {
+                const og = document.createElement('optgroup'); og.label = g.label;
+                g.list.forEach(iso => { const o = document.createElement('option'); o.value = iso; o.textContent = nightLabel(iso) + (extraLabel ? extraLabel(iso) : ""); og.appendChild(o); });
+                sel.appendChild(og);
+            });
+            if (prev && [...sel.options].some(o => o.value === prev)) sel.value = prev;
+        }
+        let nightPrefill = null;   // in modifica: { my, other }
+        async function populateNightSelects() {
+            const keepMy = nightPrefill ? nightPrefill.my : null;
+            const mySel = document.getElementById('reqMyNight');
+            mySel.innerHTML = '<option value="" disabled selected>Caricamento notti...</option>';
+            await loadReperibilitaData();
+            const me = document.getElementById('reqName').value || currentUser;
+            if (!me || me === 'Centrale 118' || me === 'Ospite') {
+                mySel.innerHTML = '<option value="" disabled selected>Seleziona prima l\'operatore</option>';
+            } else {
+                const mine = nightsOf(me);
+                if (keepMy && !mine.includes(keepMy)) mine.unshift(keepMy);
+                fillNightSelect(mySel, mine, mine.length ? "Scegli la tua notte..." : "Nessuna notte in calendario");
+                if (keepMy) mySel.value = keepMy;
+                if (mySel.value) document.getElementById('reqDateFrom').value = mySel.value;
+            }
+            populateOtherNights(nightPrefill ? nightPrefill.other : null);
+            nightPrefill = null;
+        }
+        function populateOtherNights(keep) {
+            const sel = document.getElementById('reqOtherNight');
+            const other = document.getElementById('reqNameSwap').value;
+            const lbl = document.getElementById('reqOtherNightLabel');
+            if (lbl) lbl.textContent = other ? 'Notte di ' + other : 'Notte del collega';
+            if (!other) { sel.innerHTML = '<option value="" disabled selected>Scegli prima con chi fai il cambio</option>'; updateNightInfo(); return; }
+            const my = document.getElementById('reqMyNight').value;
+            let list = nightsOf(other).filter(x => x !== my);
+            if (keep && !list.includes(keep)) list.unshift(keep);
+            const near = my ? list.filter(x => nightRel(my, x) !== 'swap') : [];
+            const rest = list.filter(x => !near.includes(x));
+            const extra = iso => !my ? "" : (nightRel(my, iso) === 'after' ? " · giorno dopo la tua (fa M+N)" : nightRel(my, iso) === 'before' ? " · giorno prima della tua (tu fai M+N)" : "");
+            fillNightSelect(sel, rest, list.length ? "Scegli la sua notte..." : "Nessuna notte in calendario", extra, { label: "Vicine alla tua notte (cambio con M+N)", list: near });
+            if (keep) sel.value = keep;
+            updateNightInfo();
+        }
+        function updateNightInfo() {
+            const box = document.getElementById('night-swap-info');
+            const my = document.getElementById('reqMyNight').value, his = document.getElementById('reqOtherNight').value;
+            const other = document.getElementById('reqNameSwap').value, me = document.getElementById('reqName').value || currentUser;
+            if (!my || !his || !other) { box.style.display = 'none'; return; }
+            box.textContent = nightHowText({ name: me, swapWith: other, dateFrom: my, otherDate: his });
+            box.style.display = 'block';
+        }
+
         // Selezionata una data reperibilità: la riporta nel campo nascosto reqDateFrom
         // (usato dal salvataggio) e resetta le fasce già spuntate (cambia il contesto).
         document.addEventListener('DOMContentLoaded', () => {
@@ -1371,6 +1682,14 @@
             ['reqMyShift', 'reqOtherShift', 'reqDateFrom'].forEach(id => document.getElementById(id).addEventListener('change', updateRiposoVisibility));
             document.querySelectorAll('input[name="cambioMode"]').forEach(x => x.addEventListener('change', updateCambioMode));
             ['reqDateFrom', 'reqName'].forEach(id => document.getElementById(id).addEventListener('change', () => { if (cambioIsMove()) moveDetect(); }));
+            // cambio notte
+            document.getElementById('reqNameSwap').addEventListener('change', () => { if (cambioIsNight()) populateOtherNights(); });
+            document.getElementById('reqName').addEventListener('change', () => { if (cambioIsNight()) populateNightSelects(); });
+            document.getElementById('reqMyNight').addEventListener('change', function() {
+                document.getElementById('reqDateFrom').value = this.value;
+                populateOtherNights(document.getElementById('reqOtherNight').value);
+            });
+            document.getElementById('reqOtherNight').addEventListener('change', updateNightInfo);
             renderTypePicker();
             const swapSel = document.getElementById('reqNameSwap');
             if (swapSel) {
@@ -1399,8 +1718,10 @@
             "permesso_studio":        "Permesso Studio",
             "permesso_sportivo":      "Permesso Sportivo",
             "permesso_notte":         "Permesso straordinario Notte",
+            "permesso_legge":         "Permesso legge",
             "permesso_lutto":         "Permesso Lutto",
-            "aspettativa":            "Aspettativa"
+            "aspettativa":            "Aspettativa",
+            "permesso_sindacale":     "Permesso Sindacale"
         };
 
         const ICONS = {
@@ -1416,8 +1737,10 @@
             "permesso_studio":        "school",
             "permesso_sportivo":      "sports_soccer",
             "permesso_notte":         "nights_stay",
+            "permesso_legge":         "more_time",
             "permesso_lutto":         "church",
-            "aspettativa":            "flight_takeoff"
+            "aspettativa":            "flight_takeoff",
+            "permesso_sindacale":     "gavel"
         };
 
         const COLORS = {
@@ -1433,72 +1756,65 @@
             "permesso_studio":        "bg-permesso",
             "permesso_sportivo":      "bg-permesso",
             "permesso_notte":         "bg-permesso",
+            "permesso_legge":         "bg-permesso-ore",
             "permesso_lutto":         "bg-default",
-            "aspettativa":            "bg-ferie"
+            "aspettativa":            "bg-ferie",
+            "permesso_sindacale":     "bg-permesso"
         };
 
+        // Assenze: prima dell'invio si chiede se il consenso della caposala/coordinatore c'è già;
+        // scelta già segnata nel riepilogo (07/12/2026: uguale nei due portali).
+        const CONSENSO_DEFAULT = 'si';
         // Tipi che richiedono approvazione caposala
         const APPROVAL_TYPES = [
             'ferie', 'ferie_anno_prec', 'permesso_ore', 'permesso',
             'recupero_ore', 'permesso_matrimonio', 'permesso_studio',
-            'permesso_sportivo', 'permesso_notte', 'aspettativa', 'permesso_lutto'
+            'permesso_sportivo', 'permesso_notte', 'permesso_legge', 'aspettativa', 'permesso_lutto',
+            'permesso_sindacale'
         ];
 
         // ============================================================
-        // SYNC AUTOMATICO REPERIBILITÀ -> PROGRAMMA TURNI (A.S. 26)
+        // SYNC AUTOMATICO REPERIBILITÀ -> PROGRAMMA TURNI
         // ============================================================
-        // Ogni "Cessione reperibilità" inviata da qui scrive automaticamente uno o più
-        // documenti nella collection "reperibilita_overrides" (stesso progetto Firebase
-        // del programma turni). Il programma turni, dopo aver ricostruito le fasce di
-        // reperibilità leggendo l'Excel, applica sopra questi override per sostituire
-        // in automatico l'operatore che copre la fascia, senza bisogno di modificare
-        // manualmente il file turni.xlsx.
-        //
-        // Indice della fascia dentro l'array REPERIBILITA[mese_giorno] usato dal
-        // programma turni: [0]=00-07  [1]=07-13  [2]=13-20  [3]=20-00
-        const SLOT_INDEX = {
-            "00:00/07:00": 0,
-            "07:00/13:00": 1,
-            "13:00/20:00": 2,
-            "20:00/00:00": 3
-        };
+        // Ogni "Cessione reperibilità" (dopo l'ok del collega) scrive le fasce cedute nel programma
+        // turni, che le applica sopra le reperibilità senza toccare il file turni:
+        //  - autisti: un documento per fascia nella collezione "reperibilita_overrides";
+        //  - infermieri: la mappa "cessioni" del documento infermieri26_config/reperibilita.
+        // Stesso formato: chiave "AAAA-MM-GG_fascia", con la data = giorno FISICO della fascia.
+        // Indice fascia: [0]=00-07  [1]=07-13  [2]=13-20  [3]=20-00
+        const SLOT_INDEX = { "00:00/07:00": 0, "07:00/13:00": 1, "13:00/20:00": 2, "20:00/00:00": 3 };
         const SLOT_LABEL = ["00:00-07:00", "07:00-13:00", "13:00-20:00", "20:00-00:00"];
+        const REP_DOC_R = () => doc(db, "infermieri26_config", "reperibilita");
 
-        // Rimuove tutti gli override collegati a una richiesta (usato prima di riscriverli,
-        // quando la richiesta viene oscurata, o quando viene cancellata).
+        // Rimuove tutte le fasce scritte da una richiesta (prima di riscriverle, quando la richiesta
+        // viene ritirata o cancellata).
         async function removeReperibilitaOverrides(requestId) {
             try {
-                const q = query(collection(db, "reperibilita_overrides"), where("requestId", "==", requestId));
-                const snap = await getDocs(q);
-                await Promise.all(snap.docs.map(d => deleteDoc(d.ref)));
+                if (IS_INF) {
+                    const snap = await getDoc(REP_DOC_R());
+                    const c = snap.exists() ? (snap.data().cessioni || {}) : {};
+                    const upd = {};
+                    Object.keys(c).forEach(k => { if (c[k] && c[k].requestId === requestId) upd["cessioni." + k] = deleteField(); });
+                    if (Object.keys(upd).length) await updateDoc(REP_DOC_R(), upd);
+                } else {
+                    const q = query(collection(db, "reperibilita_overrides"), where("requestId", "==", requestId));
+                    const snap = await getDocs(q);
+                    await Promise.all(snap.docs.map(d => deleteDoc(d.ref)));
+                }
             } catch (e) {
-                console.error("Errore rimozione override reperibilità:", e);
+                console.error("Errore rimozione cessioni reperibilità:", e);
             }
         }
 
-
-        // Le fasce 00:00-07:00 (slot 0) e 07:00-13:00 (slot 1) sono, nella struttura letta
-        // dal programma turni (righe 29-32 dell'Excel), la "coda" del turno che INIZIA nel
-        // giorno selezionato qui (r.dateFrom): sono registrate sulla riga Excel del giorno
-        // SUCCESSIVO, non su quella del giorno selezionato. Le fasce 13:00-20:00 (slot 2) e
-        // 20:00-00:00 (slot 3) sono invece sulla riga del giorno selezionato stesso.
-        // Se non si sposta la data per gli slot 0/1, l'override finisce sulla cella sbagliata:
-        // non viene mai applicato alla reperibilità realmente ceduta, e nel frattempo sovrascrive
-        // per errore la fascia di un turno completamente diverso (quello di un altro operatore,
-        // iniziato il giorno prima). Questa funzione calcola la data giusta per ogni slot.
+        // Le fasce 00-07 (slot 0) e 07-13 (slot 1) sono la coda del turno iniziato il giorno scelto:
+        // cadono fisicamente il giorno DOPO. 13-20 e 20-00 cadono il giorno scelto.
         function overrideDateForSlot(dateFromISO, slotIndex) {
-            const parts = dateFromISO.split("-"); // YYYY-MM-DD
-            if (parts.length !== 3) return dateFromISO;
-            let y = parseInt(parts[0]), m = parseInt(parts[1]), d = parseInt(parts[2]);
-            if (slotIndex === 0 || slotIndex === 1) {
-                d += 1;
-                const nx = new Date(y, m - 1, d); y = nx.getFullYear(); m = nx.getMonth() + 1; d = nx.getDate();
-            }
-            return y + "-" + String(m).padStart(2, "0") + "-" + String(d).padStart(2, "0");
+            const p = dateFromISO.split("-").map(Number);
+            if (p.length !== 3) return dateFromISO;
+            const dt = new Date(p[0], p[1] - 1, p[2] + ((slotIndex === 0 || slotIndex === 1) ? 1 : 0));
+            return dt.getFullYear() + "-" + String(dt.getMonth() + 1).padStart(2, "0") + "-" + String(dt.getDate()).padStart(2, "0");
         }
 
-        // Ricalcola e riscrive gli override per una richiesta di tipo "copertura_reperibilita".
-        // Va chiamata dopo ogni salvataggio/modifica/oscuramento/ripristino della richiesta.
         // Cessione di reperibilità (03/12/2026): entra nei turni solo dopo che il collega che la
         // prende ha accettato (tasti Accetto / Rifiuto nella sua riga). Le richieste vecchie, senza
         // "needsAccept", restano come prima.
@@ -1511,16 +1827,16 @@
             if (!repSameName(currentUser, r.swapWith) && !window.isAdmin) { alert("Solo " + r.swapWith + " può rispondere a " + (isCambio ? "questo cambio turno." : "questa cessione.")); return; }
             const quando = (r.dateFrom || "").split("-").reverse().join("/") + (r.timeSlot ? " (" + r.timeSlot + ")" : "");
             const SNx = { M: 'mattina', P: 'pomeriggio', N: 'notte', R: 'riposo' };
-            const cosa = isCambio ? "il cambio turno con " + r.name + " del " + quando + (r.myShift && r.otherShift ? " (" + r.name + " fa " + (SNx[r.otherShift] || r.otherShift) + ", tu fai " + (SNx[r.myShift] || r.myShift) + ")" : "") : "la reperibilità di " + r.name + " del " + quando;
+            const cosa = isCambio && r.nightSwap && r.otherDate ? "il cambio notte con " + r.name + ".\n" + nightHowText(r) : isCambio ? "il cambio turno con " + r.name + " del " + quando + (r.myShift && r.otherShift ? " (" + r.name + " fa " + (SNx[r.otherShift] || r.otherShift) + ", tu fai " + (SNx[r.myShift] || r.myShift) + ")" : "") : "la reperibilità di " + r.name + " del " + quando;
             if (!confirm(ok ? (isCambio ? "Accetti " : "Prendi tu ") + cosa + "?\n\nEntrerà in automatico nel programma turni." : "Rifiuti " + cosa + "?")) return;
             try {
                 if (ok) {
                     const upd = { accepted: true, acceptedBy: currentUser || "", acceptedAt: new Date().toISOString() };
-                    await updateDoc(doc(db, "richieste_turni", id), upd);
+                    await updateDoc(doc(db, REQ_COLL, id), upd);
                     if (isCambio) await syncTurnoOverride(id, { ...r, ...upd });
                     else if (BIBBIA_CONFIG_R.autoSyncReperibilita !== false) await syncReperibilitaOverrides(id, { ...r, ...upd });
                 } else {
-                    await updateDoc(doc(db, "richieste_turni", id), { refused: true, refusedBy: currentUser || "", refusedAt: new Date().toISOString(), obscured: true });
+                    await updateDoc(doc(db, REQ_COLL, id), { refused: true, refusedBy: currentUser || "", refusedAt: new Date().toISOString(), obscured: true });
                     if (isCambio) await syncTurnoOverride(id, { ...r, obscured: true }); else await removeReperibilitaOverrides(id);
                 }
             } catch (e) { console.error(e); alert("Non sono riuscito a salvare la risposta: riprova."); }
@@ -1536,13 +1852,12 @@
             if (r.needsAccept === true && !r.accepted) return; // aspetta l'ok del collega che la prende
             if (!r.swapWith || !r.timeSlot || !r.dateFrom) return;
 
-            const slots = r.timeSlot.split(", ").map(s => s.trim()).filter(Boolean);
-            await Promise.all(slots.map(slot => {
+            const cessioni = {};
+            r.timeSlot.split(", ").map(s => s.trim()).filter(Boolean).forEach(slot => {
                 const slotIndex = SLOT_INDEX[slot];
-                if (slotIndex === undefined) return Promise.resolve();
+                if (slotIndex === undefined) return;
                 const effectiveDate = overrideDateForSlot(r.dateFrom, slotIndex);
-                const overrideId = `${effectiveDate}_${slotIndex}`;
-                return setDoc(doc(db, "reperibilita_overrides", overrideId), {
+                cessioni[effectiveDate + "_" + slotIndex] = {
                     date: effectiveDate,
                     slotIndex: slotIndex,
                     timeSlot: SLOT_LABEL[slotIndex],
@@ -1550,8 +1865,15 @@
                     newDriver: r.swapWith,
                     requestId: requestId,
                     updatedAt: new Date().toISOString()
-                });
-            }));
+                };
+            });
+            if (!Object.keys(cessioni).length) return;
+            if (IS_INF) {
+                try { await setDoc(REP_DOC_R(), { cessioni }, { merge: true }); }
+                catch (e) { console.error("Errore scrittura cessioni reperibilità:", e); }
+            } else {
+                await Promise.all(Object.keys(cessioni).map(k => setDoc(doc(db, "reperibilita_overrides", k), cessioni[k])));
+            }
         }
 
         // Helper: label sicura anche per vecchie chiavi non presenti
@@ -1575,7 +1897,7 @@
         window.renderMySaldi = function () {
             const box = document.getElementById('my-saldi'); if (!box) return;
             const me = currentUser || '', mgr = window.isAdmin || /^centrale/i.test(me);
-            const S = saldiAS(), sal = (!mgr && me) ? saldoForAS(me) : null;
+            const S = saldiR(), sal = (!mgr && me) ? saldoFor(me) : null;
             if (!sal) { box.classList.remove('show'); return; }
             const r2 = v => Math.round((Number(v) || 0) * 100) / 100, it = v => String(r2(v)).replace('.', ',');
             const ROWS = [['co', 'Congedo ordinario', 'gg'], ['str', 'Permessi straordinari', 'gg'], ['pn', 'Permessi notte', 'gg'], ['pl', 'Permesso legge', 'ore']];
@@ -1592,17 +1914,74 @@
                 <div class="ms-f">Contano anche le assenze già messe in calendario, non solo quelle fatte. Le richieste non ancora inserite nei turni non sono comprese.</div>`;
             box.classList.add('show');
         };
-        // Saldi pubblicati dall'app autisti (documento "saldi"; finché l'ufficiale non li pubblica, quelli della prova)
-        let SALDI_AS_OFF = null, SALDI_AS_PROVA = null;
-        const saldiAS = () => SALDI_AS_OFF || SALDI_AS_PROVA;
-        function saldoForAS(name) {
-            const S = saldiAS(); if (!S || !S.operatori || !name) return null;
+        // Saldi pubblicati dal programma turni (C.O., permessi straordinari, permessi notte, permesso legge;
+        // un permesso notte usa anche uno straordinario). Autisti: documento "saldi" (finché l'ufficiale
+        // non li pubblica, "prova_saldi"); infermieri: "prova_saldi" finché il programma nuovo è in prova.
+        let SALDI_OFF = null, SALDI_PROVA = null;
+        const saldiR = () => SALDI_OFF || SALDI_PROVA;
+        function saldoFor(name) {
+            const S = saldiR(); if (!S || !S.operatori || !name) return null;
             const n = normalizeRepNameR(name);
             const key = Object.keys(S.operatori).find(k => normalizeRepNameR(k) === n || normalizeRepNameR(S.operatori[k].name) === n || normalizeRepNameR(String(S.operatori[k].name || '').split(' ')[0]) === n);
-            return key ? S.operatori[key] : null;
+            if (!key) return null;
+            // ore di permesso legge: pubblicate a parte (plOre) dal programma turni
+            const pl = S.plOre && S.plOre[key];
+            return pl ? Object.assign({}, S.operatori[key], { pl }) : S.operatori[key];
         }
-        onSnapshot(doc(db, "admin_config", "saldi"), snap => { SALDI_AS_OFF = snap.exists() ? snap.data() : null; window.renderMySaldi(); }, () => {});
-        onSnapshot(doc(db, "admin_config", "prova_saldi"), snap => { SALDI_AS_PROVA = snap.exists() ? snap.data() : null; window.renderMySaldi(); }, () => {});
+        const onSaldi = () => { window.renderMySaldi(); if (typeof updateSaldoBox === 'function') updateSaldoBox(); };
+        authReadyPromise.then(() => {
+            if (!IS_INF) onSnapshot(doc(db, "admin_config", "saldi"), snap => { SALDI_OFF = snap.exists() ? snap.data() : null; onSaldi(); }, () => {});
+            onSnapshot(doc(db, APP_CFG_COLL, "prova_saldi"), snap => { SALDI_PROVA = snap.exists() ? snap.data() : null; onSaldi(); }, (err) => console.warn("Saldi non disponibili:", err));
+        });
+        // Quali contatori interessa ogni tipo di richiesta. Il terzo valore 'h' = in ore o solo informativo
+        // (niente controllo sui giorni chiesti).
+        function saldoKeysFor(type) {
+            if (type === 'ferie' || type === 'ferie_anno_prec') return [['co', 'Congedo ordinario']];
+            if (type === 'permesso') return [['str', 'Permessi straordinari']];
+            if (type === 'permesso_ore') return [['str', 'Permessi straordinari (in giorni)', 'h']];
+            if (type === 'permesso_notte') return [['pn', 'Permessi notte'], ['str', 'Permessi straordinari']];
+            if (type === 'permesso_legge') return [['pl', 'Permesso legge', 'h']];
+            return [];
+        }
+        // Richieste dello stesso tipo ancora da inserire nei turni: non sono ancora nel saldo
+        function pendingSameKind(name, type) {
+            const n = normalizeRepNameR(name || ''), keys = saldoKeysFor(type).map(k => k[0]);
+            if (!n || !keys.length || typeof requests === 'undefined') return [];
+            return requests.filter(r => !r.obscured && !r.insertedInShifts && r.headNurseApproval !== 'no' && r.id !== window.editingId
+                && normalizeRepNameR(r.name) === n && saldoKeysFor(r.type).some(k => keys.includes(k[0])));
+        }
+        function updateSaldoBox() {
+            const box = document.getElementById('saldo-group'); if (!box) return;
+            const type = document.getElementById('reqType').value;
+            const name = document.getElementById('reqName').value || currentUser;
+            const keys = saldoKeysFor(type), sal = saldoFor(name), S = saldiR();
+            if (!keys.length || !sal) { box.style.display = 'none'; return; }
+            const lines = keys.filter(([k]) => sal[k]).map(([k, label, h]) => {
+                const c = sal[k] || { used: 0, max: 0 }, left = Math.round((c.max - c.used) * 100) / 100, u = k === 'pl' ? ' ore' : '';
+                return `${label} ${(S && S.year) || ''}: già usati o in calendario <b>${c.used}${u}</b> su ${c.max}${u} \u2014 ${left > 0 ? `restano <b>${left}${u}</b>` : '<b style="color:#b91c1c">nessuno disponibile</b>'}`;
+            });
+            if (!lines.length) { box.style.display = 'none'; return; }
+            if (type === 'permesso_notte') lines.push('<span style="font-weight:500">Un permesso notte usa anche un permesso straordinario.</span>');
+            if (type === 'ferie_anno_prec') lines.push('<span style="font-weight:500">Il congedo dell\u2019anno precedente usa i giorni rimasti di quell\u2019anno.</span>');
+            const pend = pendingSameKind(name, type);
+            if (pend.length) lines.push(`<span style="font-weight:600;color:#92400e">Attenzione: hai gi\u00e0 ${pend.length} ${pend.length === 1 ? 'richiesta' : 'richieste'} di questo tipo non ancora ${pend.length === 1 ? 'inserita' : 'inserite'} nei turni (${pend.map(r => esc(LABELS[r.type] || r.type) + ' ' + String(r.dateFrom || '').split('-').reverse().join('/')).join(', ')}): non ${pend.length === 1 ? '\u00e8' : 'sono'} ancora nel conto qui sopra.</span>`);
+            document.getElementById('saldo-text').innerHTML = lines.join('<br>');
+            const anyOut = keys.some(([k]) => sal[k] && sal[k].max - sal[k].used <= 0);
+            box.style.background = anyOut ? '#fef2f2' : '#ecfdf5'; box.style.borderColor = anyOut ? '#fecaca' : '#a7f3d0';
+            document.getElementById('saldo-text').style.color = anyOut ? '#991b1b' : '#065f46';
+            box.style.display = 'block';
+        }
+        // Giorni chiesti: "giorni effettivi" se indicati, altrimenti i giorni dal/al.
+        function requestedDays(dFrom, dTo, daysField) {
+            const n = parseFloat(daysField);
+            if (!isNaN(n) && n > 0) return n;
+            if (!dFrom) return 1;
+            const a = new Date(dFrom + 'T00:00'), b = new Date((dTo || dFrom) + 'T00:00');
+            return Math.max(1, Math.round((b - a) / 86400000) + 1);
+        }
+        document.addEventListener('DOMContentLoaded', () => {
+            ['reqType', 'reqName'].forEach(id => { const el = document.getElementById(id); if (el) el.addEventListener('change', updateSaldoBox); });
+        });
 
         function updateHeaderName(name) {
             document.getElementById('headerUserName').textContent = name;
@@ -1610,16 +1989,40 @@
             if (window.renderMySaldi) window.renderMySaldi();
         }
 
+        // Il pulsante "+" resta spento finché non si sa chi è l'operatore: un tocco troppo rapido
+        // aprirebbe il modulo prima dell'accesso automatico (con il primo nome dell'elenco).
+        function enableFab() { const fab = document.getElementById('mainFab'); if (fab) fab.disabled = false; }
+
         window.addEventListener('DOMContentLoaded', () => {
-            applyIdentityFromParent();
-            if (!currentUser) {
+            // infermieri: l'elenco nomi arriva dal programma turni (e poi si tenta l'accesso automatico);
+            // autisti: elenco fisso, i turni si leggono solo quando servono (meno letture Firebase)
+            if (IS_INF) loadReperibilitaData(); else populateNameSelects();
+            // "Ospite" non va cercato nell'elenco: si entra subito
+            if (normalizeRepNameR(identityFromParent || '') === 'OSPITE') {
+                localStorage.setItem(USER_KEY, 'Ospite');
+                currentUser = 'Ospite';
+            }
+            // Con un nome arrivato dall'app turni non si mostra subito il login: si aspetta l'elenco
+            // nomi (tryAutoLoginFromParent) e solo se il nome non c'è si chiede "chi sei?".
+            if (!currentUser && (!identityFromParent || !IS_INF)) {
                 const lm = document.getElementById('login-modal');
                 lm.style.display = 'flex';
                 lm.style.opacity = '1';
                 lm.style.zIndex = '9999';
-            } else {
+            } else if (currentUser) {
                 updateHeaderName(currentUser);
                 checkFirstVisitAndShowGuide();
+                enableFab();
+            } else {
+                // rete di sicurezza: se il file turni non risponde o il nome non c'è, login dopo 4 secondi
+                setTimeout(() => {
+                    if (!currentUser) {
+                        const lm = document.getElementById('login-modal');
+                        lm.style.display = 'flex';
+                        lm.style.opacity = '1';
+                        lm.style.zIndex = '9999';
+                    }
+                }, 4000);
             }
         });
 
@@ -1632,22 +2035,36 @@
             }
         }
 
-        // Cambiare nome sul dispositivo (prima l'unico modo era cancellare i dati del browser).
+        // Cambiare nome sul dispositivo (prima l'unico modo era cancellare i dati del browser):
+        // riapre "chi sei?" con il nome attuale già scelto e il tasto ANNULLA.
         window.changeUser = function() {
             const lm = document.getElementById('login-modal');
             const sel = document.getElementById('loginSelectName');
-            if (currentUser) sel.value = currentUser;
+            if (currentUser && Array.from(sel.options).some(o => o.value === currentUser)) sel.value = currentUser;
+            document.getElementById('loginTitle').textContent = currentUser ? 'Cambia nome' : 'Benvenuto, chi sei?';
+            document.getElementById('loginCancelBtn').style.display = currentUser ? 'block' : 'none';
             lm.style.display = 'flex';
             lm.style.opacity = '1';
             lm.style.zIndex = '9999';
+        };
+        window.openChangeName = window.changeUser;
+        window.cancelChangeName = function() {
+            const lm = document.getElementById('login-modal');
+            lm.style.opacity = '0';
+            setTimeout(() => { lm.style.display = 'none'; }, 300);
+            document.getElementById('loginTitle').textContent = 'Benvenuto, chi sei?';
+            document.getElementById('loginCancelBtn').style.display = 'none';
         };
 
         window.saveUserLogin = function() {
             const name = document.getElementById('loginSelectName').value;
             if (!name) { alert("Seleziona il tuo nome prima di procedere."); return; }
-            localStorage.setItem('118_user_name', name);
+            localStorage.setItem(USER_KEY, name);
             currentUser = name;
             updateHeaderName(currentUser);
+            enableFab();
+            document.getElementById('loginTitle').textContent = 'Benvenuto, chi sei?';
+            document.getElementById('loginCancelBtn').style.display = 'none';
             if (window.renderRequests) window.renderRequests();
             const lm = document.getElementById('login-modal');
             lm.style.opacity = '0';
@@ -1657,11 +2074,12 @@
         // ============================================================
         // NOTE
         // ============================================================
-        onSnapshot(query(collection(db, "note_migliorative"), orderBy("timestamp", "desc")), (snapshot) => {
+        // dopo l'accesso anonimo, se no al primo avvio su un telefono nuovo l'elenco restava vuoto
+        authReadyPromise.then(() => onSnapshot(query(collection(db, "note_migliorative"), orderBy("timestamp", "desc")), (snapshot) => {
             savedNotes = [];
             snapshot.forEach(d => { if (SAFE_ID.test(d.id)) savedNotes.push({ id: d.id, ...d.data() }); });
             window.renderNotes();
-        });
+        }));
 
         window.renderNotes = function() {
             const container = document.getElementById('notes-list');
@@ -1802,6 +2220,7 @@
             approvalGroup.style.display = 'none';
             cambioInfo.style.display = 'none';
             repDateGroup.style.display = 'none';
+            document.getElementById('reperibilita-info').style.display = 'none';
             cambioShiftsGroup.style.display = 'none';
             myShiftSel.required = false; otherShiftSel.required = false;
             if (repSel) repSel.required = false;
@@ -1839,6 +2258,7 @@
                 // il campo classico resta nel DOM (serve al salvataggio) ma nascosto.
                 dateFromGroup.style.display = 'none';
                 document.getElementById('reqDateFrom').required = false;
+                document.getElementById('reperibilita-info').style.display = 'block';
                 repDateGroup.style.display = 'block';
                 if (repSel) repSel.required = true;
                 populateRepDateSelect();
@@ -1895,6 +2315,7 @@
         // OPEN ADD / EDIT MODAL
         // ============================================================
         window.openAddModal = function(presetType) {
+            if (!currentUser) { alert("Attendi qualche istante, sto ancora verificando chi sei..."); return; }
             hideDraftBar();
             window.editingId = null;
             document.getElementById('modal-title-add').textContent = "Nuova Richiesta";
@@ -1904,7 +2325,7 @@
             document.getElementById('btnSubmit').textContent = "INVIA RICHIESTA";
 
             const nameSelect = document.getElementById('reqName');
-            if (currentUser === 'Centrale 118' || window.isAdmin) {
+            if (currentUser === 'Centrale 118' || currentUser === 'Ospite' || window.isAdmin) {
                 nameSelect.disabled = false;
                 nameSelect.value = "";
             } else {
@@ -1927,7 +2348,7 @@
 
             document.getElementById('modal-title-add').textContent = found ? "Modifica Richiesta" : "Nuova Richiesta";
             const nameSelect = document.getElementById('reqName');
-            nameSelect.disabled = !(currentUser === 'Centrale 118' || window.isAdmin);
+            nameSelect.disabled = !(currentUser === 'Centrale 118' || currentUser === 'Ospite' || window.isAdmin);
             nameSelect.value = r.name;
 
             document.getElementById('requestForm').reset();
@@ -1953,7 +2374,8 @@
                 const myS = r.type === 'cambio_riposo' ? 'R' : r.myShift;
                 if (myS) document.getElementById('reqMyShift').value = myS;
                 if (r.otherShift) document.getElementById('reqOtherShift').value = r.otherShift;
-                document.querySelectorAll('input[name="cambioMode"]').forEach(x => x.checked = x.value === (r.shiftMove ? 'passa' : 'collega'));
+                document.querySelectorAll('input[name="cambioMode"]').forEach(x => x.checked = x.value === (r.shiftMove ? 'passa' : r.nightSwap ? 'notte' : 'collega'));
+                nightPrefill = r.nightSwap ? { my: r.dateFrom || null, other: r.otherDate || null } : null;
                 updateCambioMode();
                 const lbl = document.getElementById('reqOtherShiftLabel');
                 if (lbl && r.swapWith) lbl.textContent = 'Turno di ' + r.swapWith;
@@ -1981,14 +2403,14 @@
         // lette qui in tempo reale (stessa collezione Firestore "admin_config").
         // ============================================================
         let BIBBIA_CONFIG_R = { tipiRichiesta: {}, autoSyncReperibilita: true, autoApplyCambioTurno: false };
-        onSnapshot(doc(db, "admin_config", "bibbia"), (docSnap) => {
+        authReadyPromise.then(() => onSnapshot(doc(db, "admin_config", "bibbia"), (docSnap) => {
             BIBBIA_CONFIG_R = Object.assign(
                 { tipiRichiesta: {}, autoSyncReperibilita: true, autoApplyCambioTurno: false },
                 docSnap.exists() ? docSnap.data() : {}
             );
             applyBibbiaRequestTypes();
             if (window.renderRequests) window.renderRequests();
-        });
+        }));
 
         // Nasconde dal menu "Tipo di Richiesta" le voci disattivate dall'admin. Se l'utente
         // aveva già selezionato un tipo che viene disattivato in questo momento, lo lascia
@@ -2012,27 +2434,28 @@
         // ============================================================
         // SAVE REQUEST
         // ============================================================
-        onSnapshot(query(collection(db, "richieste_turni"), orderBy("timestamp", "desc"), limit(200))   /* 05/12/2026: al massimo le 200 più recenti (meno letture Firebase) */, (snapshot) => {
+        authReadyPromise.then(() => onSnapshot(query(collection(db, REQ_COLL), orderBy("timestamp", "desc"), limit(200))   /* 05/12/2026: al massimo le 200 più recenti (meno letture Firebase) */, (snapshot) => {
             requests = [];
             snapshot.forEach(d => { if (SAFE_ID.test(d.id)) requests.push({ id: d.id, ...d.data() }); });
             window.renderRequests();
             tryOpenPendingDeepLink();
             if (!(snapshot.metadata && snapshot.metadata.fromCache)) offerDraft();
-        });
+        }));
 
-        // Cessioni reperibilità già importate in automatico nel programma turni: sono le
-        // richieste che hanno almeno un documento in "reperibilita_overrides" (scritto da
-        // syncReperibilitaOverrides). Queste non restano "In attesa": diventano verdi con la
-        // scritta "Importata in automatico", anche se nessuno le ha segnate come inserite.
+        // ============================================================
+        // RICHIESTE GIÀ ENTRATE DA SOLE NEI TURNI (verdi, senza "da inserire")
+        // ============================================================
+        // Stessa regola dell'app turni (Area coordinatore › Automatiche, documenti "automazioni" e
+        // "automazioni_fatte"): un cambio entra da solo nei turni se la spunta è accesa (di base sì)
+        // e il coordinatore non l'ha annullato. 05/12/2026 (Mat): il cambio accettato dal collega
+        // diventa verde "Inserita automaticamente"; il passaggio mattina ⇄ pomeriggio è sempre automatico.
+        //  - autisti: l'app legge i documenti scritti dal portale ("reperibilita_overrides",
+        //    "turno_overrides"): la richiesta è dentro quando il suo documento c'è;
+        //  - infermieri: la cessione è nel documento "reperibilita"; il cambio lo scrive nelle caselle
+        //    il motore dell'app (ogni 15 minuti), che lo segna nel registro "automazioni_fatte".
         let autoRepIds = new Set();
-        // Cambi turno / cambi riposo già applicati da soli nel programma turni: hanno il loro
-        // documento in "turno_overrides" e la Bibbia ha "Cambio turno automatico" attivo.
         let autoSwapIds = new Set(), autoSwapTs = {};
         const isSwapType = (t) => t === 'cambio_turno' || t === 'cambio_riposo';
-        // Stessa regola dell'app turni (Area coordinatore › Automatiche, documenti admin_config
-        // "automazioni" e "automazioni_fatte"): un cambio con il suo turno_overrides entra da solo
-        // nei turni se la spunta è accesa (di base sì) e il coordinatore non l'ha annullato.
-        // 05/12/2026 (Mat): così il cambio accettato dal collega diventa verde "Inserita automaticamente".
         let AU_CFG_R = {}, AU_DONE_R = {};
         const AU_SINCE_R = { cambio_turno: '2026-12-03T20:40:00.000Z', cambio_riposo: '2026-12-03T20:40:00.000Z' };
         const auUndoneR = (id) => { const d = AU_DONE_R[id]; return !!d && (d.how === 'no' || d.how === 'annullata'); };
@@ -2045,23 +2468,46 @@
             const s = (x && x.since) || (!set && AU_SINCE_R[type]) || '';
             return !s || !ts || String(ts) >= s;
         }
-        const isAutoImported = (r) => !r.obscured && (
-            (r.type === 'copertura_reperibilita' && autoRepIds.has(r.id)) ||
-            (isSwapType(r.type) && autoSwapIds.has(r.id) && (r.shiftMove ? !auUndoneR(r.id) : auPassesR(r.id, r.type, autoSwapTs[r.id] || ''))));   // passaggio mattina ⇄ pomeriggio: sempre automatico (05/12/2026)
-        onSnapshot(doc(db, "admin_config", "automazioni"), (d) => { AU_CFG_R = d.exists() ? (d.data() || {}) : {}; window.renderRequests(); }, (err) => console.warn("Automatiche non leggibili:", err));
-        onSnapshot(doc(db, "admin_config", "automazioni_fatte"), (d) => { AU_DONE_R = d.exists() ? ((d.data() || {}).r || {}) : {}; window.renderRequests(); }, (err) => console.warn("Registro automatiche non leggibile:", err));
-        onSnapshot(collection(db, "turno_overrides"), (snapshot) => {
-            const ids = new Set(), ts = {};
-            snapshot.forEach(d => { const x = d.data(), rid = x.requestId; if (rid) { ids.add(rid); if (d.id === rid) ts[rid] = x.updatedAt || ''; } });
-            autoSwapIds = ids; autoSwapTs = ts;
-            window.renderRequests();
-        }, (err) => console.warn("Cambi automatici non leggibili:", err));
-        onSnapshot(collection(db, "reperibilita_overrides"), (snapshot) => {
-            const ids = new Set();
-            snapshot.forEach(d => { const rid = d.data().requestId; if (rid) ids.add(rid); });
-            autoRepIds = ids;
-            window.renderRequests();
-        }, (err) => console.warn("Cessioni automatiche non leggibili:", err));
+        // Cambio notte con mattina + notte (notti vicine): non è un semplice scambio di caselle, lo fa il coordinatore.
+        const nightNeedsHand = (r) => !!r && r.nightSwap === true && (r.nightSwapKind || (r.otherDate ? nightRel(r.dateFrom, r.otherDate) : '')) !== 'swap';
+        // '' = niente di automatico · 'rep' = cessione già nei turni · 'auto' / 'mano' = già nei turni
+        // (in automatico / a mano) · 'arriva' = cambio accettato che l'app sta per scrivere nei turni
+        function autoKind(r) {
+            if (!r || r.obscured) return '';
+            if (r.type === 'copertura_reperibilita') {
+                if (r.needsAccept === true && !r.accepted) return '';
+                if (IS_INF) return (r.autoApplied === true || BIBBIA_CONFIG_R.autoSyncReperibilita !== false) ? 'rep' : '';
+                return autoRepIds.has(r.id) ? 'rep' : '';
+            }
+            if (!IS_INF) {
+                if (!isSwapType(r.type) || !autoSwapIds.has(r.id)) return '';
+                return (r.shiftMove ? !auUndoneR(r.id) : auPassesR(r.id, r.type, autoSwapTs[r.id] || '')) ? 'auto' : '';
+            }
+            const d = AU_DONE_R[r.id];
+            if (d) return (d.how === 'auto' || d.how === 'mano') ? d.how : '';   // bloccata / annullata: resta al coordinatore
+            if (r.type !== 'cambio_turno' || nightNeedsHand(r)) return '';
+            if (r.headNurseApproval === 'no' || r.headNurseApproval === 'rifiutata' || r.headNurseApproval === 'attesa') return '';
+            if (r.shiftMove) return 'arriva';
+            if (!r.swapWith || r.needsAccept !== true || !r.accepted || r.refused) return '';
+            return auPassesR(r.id, r.type, r.timestamp) ? 'arriva' : '';
+        }
+        authReadyPromise.then(() => {
+            onSnapshot(appDoc("automazioni"), (d) => { AU_CFG_R = d.exists() ? (d.data() || {}) : {}; window.renderRequests(); }, (err) => console.warn("Automatiche non leggibili:", err));
+            onSnapshot(appDoc("automazioni_fatte"), (d) => { AU_DONE_R = d.exists() ? ((d.data() || {}).r || {}) : {}; window.renderRequests(); }, (err) => console.warn("Registro automatiche non leggibile:", err));
+            if (IS_INF) return;
+            onSnapshot(collection(db, "turno_overrides"), (snapshot) => {
+                const ids = new Set(), ts = {};
+                snapshot.forEach(d => { const x = d.data(), rid = x.requestId; if (rid) { ids.add(rid); if (d.id === rid) ts[rid] = x.updatedAt || ''; } });
+                autoSwapIds = ids; autoSwapTs = ts;
+                window.renderRequests();
+            }, (err) => console.warn("Cambi automatici non leggibili:", err));
+            onSnapshot(collection(db, "reperibilita_overrides"), (snapshot) => {
+                const ids = new Set();
+                snapshot.forEach(d => { const rid = d.data().requestId; if (rid) ids.add(rid); });
+                autoRepIds = ids;
+                window.renderRequests();
+            }, (err) => console.warn("Cessioni automatiche non leggibili:", err));
+        });
 
         // Giorni (AAAA-MM-GG) toccati da una richiesta: tutto il periodo, più il giorno del
         // collega nel cambio riposo.
@@ -2073,6 +2519,7 @@
                     out.add(isoOf(d.getFullYear(), d.getMonth() + 1, d.getDate()));
             }
             if (r.restDateOther) out.add(r.restDateOther);
+            if (r.nightSwap && r.otherDate) out.add(r.otherDate);
             return out;
         }
         // Altre richieste ancora valide della stessa persona (anche come collega) negli stessi giorni.
@@ -2090,13 +2537,15 @@
             if (!repDataLoaded || !name || !from) return null;
             const a = new Date(from + 'T12:00'), b = new Date((to || from) + 'T12:00');
             if (b < a) return null;
-            let n = 0;
+            let n = 0, known = 0;
             for (let d = new Date(a), i = 0; d <= b && i < 400; d.setDate(d.getDate() + 1), i++) {
                 const iso = isoOf(d.getFullYear(), d.getMonth() + 1, d.getDate());
                 if (!SHIFT_MATRIX_R[iso]) return null;
-                if (isWorkCode(normalizeShiftCodeR(getShiftCodeFor(name, iso)))) n++;
+                const raw = getShiftCodeFor(name, iso);
+                if (String(raw || '').trim()) known++;
+                if (isWorkCode(normalizeShiftCodeR(raw))) n++;
             }
-            return n;
+            return known ? n : null;   // nessun turno in calendario per quei giorni: niente conto automatico
         }
         async function updateAutoDays() {
             const hint = document.getElementById('daysHint'), inp = document.getElementById('reqDays');
@@ -2144,6 +2593,17 @@
 
             let restDateOther = null;
 
+            // Controllo del saldo (avviso, non blocco: la decisione resta al coordinatore)
+            {
+                const keys = saldoKeysFor(reqType), sal = saldoFor(myNameV || currentUser);
+                if (keys.length && sal && !window.editingId) {
+                    const want = requestedDays(dFrom, dToRaw, document.getElementById('reqDays').value);
+                    const over = keys.filter(([k, , h]) => !h && sal[k]).map(([k, label]) => ({ label, left: (sal[k] || {}).max - (sal[k] || {}).used }))
+                        .filter(x => (reqType === 'permesso_notte' ? 1 : want) > x.left);
+                    if (over.length && !confirm(over.map(x => `${x.label}: ne restano ${Math.max(0, x.left)}`).join("\n") + `\n\nStai chiedendo ${reqType === 'permesso_notte' ? 1 : want} ${want === 1 ? 'giorno' : 'giorni'}. Inviare comunque la richiesta?`)) return;
+                }
+            }
+
             let selectedTimeSlots = null;
             if (reqType === 'copertura_reperibilita') {
                 if (!dFrom) {
@@ -2158,10 +2618,17 @@
                 selectedTimeSlots = Array.from(checked).map(cb => cb.value).join(", ");
             }
 
-            let myShift = null, otherShift = null;
+            let myShift = null, otherShift = null, nightSwap = null;
             let shiftMove = false;
             const moveWarns = [];
-            if (reqType === 'cambio_turno' && cambioIsMove()) {
+            if (reqType === 'cambio_turno' && cambioIsNight()) {
+                // cambio notte: la tua notte e una notte del collega, in giorni diversi
+                const myN = document.getElementById('reqMyNight').value, otN = document.getElementById('reqOtherNight').value;
+                if (!myN || !otN || !swapV) { alert("Scegli la tua notte, il collega e la sua notte prima di continuare."); return; }
+                if (myN === otN) { alert("Avete la notte lo stesso giorno: non c'è niente da cambiare."); return; }
+                myShift = 'N'; otherShift = 'N';
+                nightSwap = { myDate: myN, otherDate: otN, kind: nightRel(myN, otN) };
+            } else if (reqType === 'cambio_turno' && cambioIsMove()) {
                 shiftMove = true;
                 myShift = document.getElementById('reqMyShift').value;
                 otherShift = MOVE_TO[myShift] || null;
@@ -2182,7 +2649,7 @@
                     // Copertura: si avvisa soltanto (il coordinatore decide), non si blocca
                     const cnt = { M: 0, P: 0 };
                     Object.values(day).forEach(v => { const c = normalizeShiftCodeR(v); if (cnt[c] !== undefined) cnt[c]++; });
-                    if (actual === myShift && cnt[myShift] - 1 < 2) moveWarns.push(`Con il passaggio ${SHIFT_NAMES_R[myShift].toLowerCase()} resterebbe con ${cnt[myShift] - 1 === 1 ? '1 sola ambulanza' : (cnt[myShift] - 1) + ' ambulanze'}.`);
+                    if (actual === myShift && cnt[myShift] - 1 < 2) moveWarns.push(`Con il passaggio ${SHIFT_NAMES_R[myShift].toLowerCase()} resterebbe con ${cnt[myShift] - 1 === 1 ? (IS_INF ? '1 solo infermiere' : '1 sola ambulanza') : (cnt[myShift] - 1) + (IS_INF ? ' infermieri' : ' ambulanze')}.`);
                     if (getRepTitolareR(dFrom) === normalizeRepNameR(myName)) moveWarns.push("Quel giorno sei reperibile dalle 13:00: controlla con il coordinatore chi copre la reperibilità.");
                 }
             } else if (reqType === 'cambio_turno') {
@@ -2264,15 +2731,21 @@
                 hourTo:           isHours ? hTo : null,
                 effectiveDays:    noDays ? "N/A" : (document.getElementById('reqDays').value || "1"),
                 notes:            document.getElementById('reqNotes').value.trim(),
-                headNurseApproval: APPROVAL_TYPES.includes(reqType) ? 'attesa' : 'non_richiesta',
+                headNurseApproval: APPROVAL_TYPES.includes(reqType) ? CONSENSO_DEFAULT : 'non_richiesta',
                 insertedInShifts:  false,
                 insertedAt:        null
             };
+            if (reqType === 'cambio_turno') {
+                payload.nightSwap = !!nightSwap;
+                payload.otherDate = nightSwap ? nightSwap.otherDate : null;
+                payload.nightSwapKind = nightSwap ? nightSwap.kind : null;
+                if (nightSwap) { payload.dateFrom = payload.dateTo = nightSwap.myDate; payload.effectiveDays = "N/A"; }
+            }
             if (payload.type === 'copertura_reperibilita' || (payload.type === 'cambio_turno' && payload.swapWith && !payload.shiftMove)) { payload.needsAccept = true; payload.accepted = false; }   // serve l'ok del collega (cambio turno dal 05/12/2026, Mat)
 
             // ── Avvisi prima dell'invio (si può comunque proseguire) ──
             const warns = [...moveWarns];
-            if (reqType === 'cambio_turno' && !shiftMove && myShift && myShift === otherShift) {
+            if (reqType === 'cambio_turno' && !shiftMove && !nightSwap && myShift && myShift === otherShift) {
                 warns.push(`Tu e ${payload.swapWith} avete lo stesso turno (${SHIFT_NAMES_R[myShift] || myShift}): lo scambio non cambia niente.`);
             }
             const dup = findOverlappingRequests(payload, window.editingId);
@@ -2306,7 +2779,8 @@
             html += row('Operatore', esc(payload.name));
             html += row('Tipo di richiesta', LABELS[payload.type] || payload.type);
             if (payload.swapWith) html += row('Con chi', esc(payload.swapWith));
-            html += row(payload.type === 'copertura_reperibilita' ? 'Data reperibilità' : 'Giorni', dateLabel);
+            html += row(payload.type === 'copertura_reperibilita' ? 'Data reperibilità' : (payload.nightSwap ? 'La tua notte' : 'Giorni'), payload.nightSwap ? esc(nightLabel(payload.dateFrom)) : dateLabel);
+            if (payload.nightSwap) html += row('Notte di ' + esc(payload.swapWith), esc(nightLabel(payload.otherDate))) + `<div style="padding:9px 0; border-bottom:1px solid var(--border); font-size:0.8rem; font-weight:600; color:#3730a3; line-height:1.45;">${esc(nightHowText(payload))}</div>`;
             if (hasRiposo(payload)) {
                 html += `<div style="background:#f0fdfa;border:1px solid #99f6e4;border-radius:8px;padding:10px;margin-top:8px;font-size:0.85rem;line-height:1.6;">${riposoPlanOf(payload)}</div>`;
             }
@@ -2316,13 +2790,27 @@
             const SHIFT_NAMES_SUMMARY = { M: 'Mattina', P: 'Pomeriggio', N: 'Notte', R: 'Riposo' };
             if (payload.type === 'cambio_turno' && payload.shiftMove) {
                 html += row('Cambio', `Da ${SHIFT_NAMES_SUMMARY[payload.myShift] || payload.myShift} a ${SHIFT_NAMES_SUMMARY[payload.otherShift] || payload.otherShift}, senza collega`);
-            } else if (payload.type === 'cambio_turno') {
+            } else if (payload.type === 'cambio_turno' && !payload.nightSwap) {
                 if (payload.myShift) html += row('Il tuo turno', SHIFT_NAMES_SUMMARY[payload.myShift] || payload.myShift);
                 if (payload.otherShift) html += row('Turno di ' + esc(payload.swapWith || 'collega'), SHIFT_NAMES_SUMMARY[payload.otherShift] || payload.otherShift);
             }
             if (payload.effectiveDays !== 'N/A' && payload.type !== 'cambio_turno') html += row('Giorni effettivi', esc(payload.effectiveDays));
             if (payload.notes) html += row('Note', esc(payload.notes));
-            box.innerHTML = html || '<div class="note-empty">Nessun dettaglio da mostrare.</div>';
+
+            // Assenze (ferie, permessi...): il consenso della figura di coordinamento è già stato dato
+            // a voce, oppure va ancora chiesto? Decide lo stato iniziale ("Approvata" o "Da approvare").
+            let approvalHtml = '';
+            if (APPROVAL_TYPES.includes(payload.type)) {
+                approvalHtml = `
+                    <div style="margin-top:14px; background:#fef9c3; border:1px solid #fde047; border-radius:10px; padding:12px;">
+                        <div style="font-weight:800; font-size:0.85rem; color:#854d0e; margin-bottom:8px;">Hai già il consenso della caposala?</div>
+                        <div style="display:flex; flex-direction:column; gap:6px;">
+                            <label class="checkbox-wrapper"><input type="radio" name="capoConsenso" value="si" ${payload.headNurseApproval === 'si' ? 'checked' : ''}> Confermato</label>
+                            <label class="checkbox-wrapper"><input type="radio" name="capoConsenso" value="attesa" ${payload.headNurseApproval !== 'si' ? 'checked' : ''}> In attesa di conferma</label>
+                        </div>
+                    </div>`;
+            }
+            box.innerHTML = (html || '<div class="note-empty">Nessun dettaglio da mostrare.</div>') + approvalHtml;
         }
 
         function formatDateIt(iso) {
@@ -2360,14 +2848,16 @@
                 return;
             }
             if (!isSwapType(r.type) || r.obscured || !r.swapWith || !r.dateFrom ||
-                (r.type === 'cambio_riposo' && !r.restDateOther)) {
-                await removeTurnoOverrides(requestId);
+                (r.type === 'cambio_riposo' && !r.restDateOther) || nightNeedsHand(r)) {
+                await removeTurnoOverrides(requestId);   // cambio notte con mattina + notte: lo fa il coordinatore
                 return;
             }
+            // cambio notte in giorni lontani = due scambi di casella: la mia notte e la sua notte
+            const second = r.nightSwap ? (r.otherDate || null) : (r.restDateOther || null);
             const base = { driverA: r.name, driverB: r.swapWith, requestId: requestId, kind: r.type, updatedAt: new Date().toISOString() };
             await setDoc(doc(db, "turno_overrides", requestId), { ...base, date: r.dateFrom });
-            if (r.restDateOther) {
-                await setDoc(doc(db, "turno_overrides", requestId + "_riposo"), { ...base, date: r.restDateOther });
+            if (second) {
+                await setDoc(doc(db, "turno_overrides", requestId + "_riposo"), { ...base, date: second });
             } else {
                 await deleteDoc(doc(db, "turno_overrides", requestId + "_riposo")).catch(() => {});
             }
@@ -2375,21 +2865,27 @@
 
         // Conferma definitiva: qui avviene il vero salvataggio su Firestore.
         window.confirmAndSubmitRequest = async function() {
-            if (!pendingRequestPayload) return;
+            if (!pendingRequestPayload || window._savingRequest) return; // niente doppio invio
+            window._savingRequest = true;
             const payload = pendingRequestPayload;
+            const consensoEl = document.querySelector('input[name="capoConsenso"]:checked');
+            if (consensoEl) payload.headNurseApproval = consensoEl.value;
             const btn = document.getElementById('btnConfirmRequest');
             btn.textContent = "SALVATAGGIO...";
             btn.style.opacity = "0.7";
+            btn.disabled = true;
 
             try {
+                await authReadyPromise; // accesso anonimo fatto prima di scrivere
                 const doSyncRep = BIBBIA_CONFIG_R.autoSyncReperibilita !== false;
+                if (payload.type === 'copertura_reperibilita') payload.autoApplied = doSyncRep;
                 let requestId;
                 if (window.editingId) {
                     // Se si cambiano solo le note, la richiesta resta approvata/inserita com'era.
                     // Prima ogni modifica rimetteva l'approvazione "in attesa" e toglieva
                     // "inserita nei turni" anche quando date, persone e tipo non cambiavano.
                     const old = requests.find(x => x.id === window.editingId);
-                    const KEYS = ['name', 'type', 'swapWith', 'timeSlot', 'myShift', 'otherShift', 'dateFrom', 'dateTo', 'restDateOther', 'hourFrom', 'hourTo', 'fullDay', 'effectiveDays', 'shiftMove'];
+                    const KEYS = ['name', 'type', 'swapWith', 'timeSlot', 'myShift', 'otherShift', 'dateFrom', 'dateTo', 'restDateOther', 'hourFrom', 'hourTo', 'fullDay', 'effectiveDays', 'shiftMove', 'nightSwap', 'otherDate'];
                     if (old && KEYS.every(k => (old[k] ?? null) === (payload[k] ?? null))) {
                         payload.headNurseApproval = old.headNurseApproval || payload.headNurseApproval;
                         payload.insertedInShifts = !!old.insertedInShifts;
@@ -2397,21 +2893,26 @@
                         // stessa cessione: l'ok del collega già dato resta valido (e le vecchie non lo chiedono)
                         if (old.needsAccept === true) payload.accepted = !!old.accepted; else { delete payload.needsAccept; delete payload.accepted; }
                     }
-                    await updateDoc(doc(db, "richieste_turni", window.editingId), payload);
+                    await updateDoc(doc(db, REQ_COLL, window.editingId), payload);
                     requestId = window.editingId;
                 } else {
-                    const newDocRef = await addDoc(collection(db, "richieste_turni"), {
+                    const newDocRef = await addDoc(collection(db, REQ_COLL), {
                         ...payload,
                         timestamp: new Date().toISOString(),
                         obscured: false
                     });
                     requestId = newDocRef.id;
+                    // la richiesta ormai c'è: se qualcosa dopo va storto e si riprova, si aggiorna questa
+                    window.editingId = requestId;
                 }
+                // Il collegamento al programma turni non deve far fallire la richiesta già salvata.
                 if (doSyncRep) {
-                    await syncReperibilitaOverrides(requestId, { ...payload, obscured: false });
+                    try { await syncReperibilitaOverrides(requestId, { ...payload, obscured: false }); }
+                    catch (e) { console.warn("Cessioni reperibilità non aggiornate:", e); }
                 }
                 // Sempre: se in modifica il tipo non è più un cambio, il vecchio scambio sparisce.
-                await syncTurnoOverride(requestId, { ...payload, obscured: false });
+                try { await syncTurnoOverride(requestId, { ...payload, obscured: false }); }
+                catch (e) { console.warn("Scambio turno non registrato:", e); }
 
                 document.getElementById('requestForm').reset();
                 window.editingId = null;
@@ -2423,8 +2924,10 @@
 
             } catch (err) {
                 console.error(err);
-                alert("Errore durante il salvataggio.");
+                alert("Errore durante il salvataggio.\n\n" + (err && err.message ? err.message : err));
             } finally {
+                window._savingRequest = false;
+                btn.disabled = false;
                 btn.innerHTML = '<span class="material-icons-round" style="vertical-align:middle;font-size:18px;">check_circle</span> Sì, corretto';
                 btn.style.opacity = "1";
             }
@@ -2465,7 +2968,7 @@
                 try {
                     await removeReperibilitaOverrides(id);
                     await removeTurnoOverrides(id);
-                    await deleteDoc(doc(db, "richieste_turni", id));
+                    await deleteDoc(doc(db, REQ_COLL, id));
                     window.closeModal('detail-modal');
                 }
                 catch (e) { console.error(e); }
@@ -2475,7 +2978,7 @@
         window.obscureRequest = async function(id) {
             if (confirm("Vuoi ritirare/oscurare questa richiesta?")) {
                 try {
-                    await updateDoc(doc(db, "richieste_turni", id), { obscured: true });
+                    await updateDoc(doc(db, REQ_COLL, id), { obscured: true });
                     await removeReperibilitaOverrides(id);
                     await removeTurnoOverrides(id);
                     window.closeModal('detail-modal');
@@ -2486,7 +2989,7 @@
 
         window.restoreRequest = async function(id) {
             try {
-                await updateDoc(doc(db, "richieste_turni", id), { obscured: false });
+                await updateDoc(doc(db, REQ_COLL, id), { obscured: false });
                 const r = requests.find(x => x.id === id);
                 if (r) {
                     if (BIBBIA_CONFIG_R.autoSyncReperibilita !== false) {
@@ -2525,7 +3028,7 @@
 
             if (hasChanges) {
                 try {
-                    await updateDoc(doc(db, "richieste_turni", id), updateData);
+                    await updateDoc(doc(db, REQ_COLL, id), updateData);
                     window.closeModal('detail-modal');
                     if (navigator.vibrate) navigator.vibrate(50);
                 } catch (e) {
@@ -2540,7 +3043,7 @@
         window.toggleInserted = async function(id, currentState) {
             if (navigator.vibrate) navigator.vibrate(20);
             try {
-                await updateDoc(doc(db, "richieste_turni", id), {
+                await updateDoc(doc(db, REQ_COLL, id), {
                     insertedInShifts: !currentState,
                     insertedAt: !currentState ? new Date().toISOString() : null
                 });
@@ -2578,11 +3081,11 @@
         // ============================================================
         // Filtro della lista: tutte / le mie (anche quelle in cui sono il collega) / da gestire.
         let listFilter = 'tutte';
-        try { listFilter = localStorage.getItem('118_req_filter') || 'tutte'; } catch (e) {}
+        try { listFilter = localStorage.getItem(IS_INF ? "118_req_filter_inf" : "118_req_filter") || 'tutte'; } catch (e) {}
         window.setListFilter = function(f) {
             listFilter = f;
             if (currentTab !== 'richieste') { window.switchTab('richieste'); }
-            try { localStorage.setItem('118_req_filter', f); } catch (e) {}
+            try { localStorage.setItem(IS_INF ? "118_req_filter_inf" : "118_req_filter", f); } catch (e) {}
             window.renderRequests();
         };
         const isMine = (r) => {
@@ -2593,11 +3096,12 @@
             if (r.obscured) return false;
             if (r.headNurseApproval === 'no') return false;
             if (r.insertedInShifts) return false;
-            if (isAutoImported(r)) return false;
+            if (autoKind(r)) return false;
             return true;
         };
         // Periodo in breve per la riga della lista.
         function periodText(r) {
+            if (r.nightSwap && r.otherDate) return `Notte ${formatDateIt(r.dateFrom)} ⇄ notte ${formatDateIt(r.otherDate)}`;
             if (r.restDateOther) return `${r.type === 'cambio_riposo' || hasRiposo(r) ? 'riposo ' : ''}${formatDateShort(r.dateFrom)} ⇄ ${formatDateShort(r.restDateOther)}`;
             const dFrom = formatDateIt(r.dateFrom), dTo = formatDateIt(r.dateTo || r.dateFrom);
             let t = dFrom === dTo ? dFrom : `${dFrom} - ${dTo}`;
@@ -2648,7 +3152,7 @@
                         </div>`;
                 }
 
-                const auto = isAutoImported(r);
+                const auto = autoKind(r);
                 const rowClass = r.obscured ? "row-obscured"
                     : r.headNurseApproval === 'no' ? "row-rejected"
                     : (r.insertedInShifts || auto) ? "row-confirmed"
@@ -2663,7 +3167,9 @@
                         else                                   chips += `<span class="status-chip st-wait">⏳ Da approvare</span>`;
                     }
                     if (r.needsAccept === true && r.accepted && r.swapWith) chips += `<span class="status-chip st-ok">✓ Accettato da ${esc(r.swapWith)}</span>`;
-                    if (auto) chips += `<span class="status-chip st-ok">✓ ${r.type === 'copertura_reperibilita' ? 'Importata in automatico' : 'Inserita automaticamente'}</span>`;
+                    if (auto === 'rep') chips += `<span class="status-chip st-ok">✓ Importata in automatico</span>`;
+                    else if (auto === 'auto' || auto === 'arriva' || (r.insertedInShifts && r.autoInserted)) chips += `<span class="status-chip st-ok">✓ Inserita automaticamente</span>`;
+                    else if (auto === 'mano') chips += `<span class="status-chip st-ok">✓ Inserita nei turni</span>`;
                     else if (r.insertedInShifts) chips += `<span class="status-chip st-ok">✓ ${r.autoInserted ? 'Inserita automaticamente' : 'Inserita nei turni'}</span>`;
                     else if (r.headNurseApproval !== 'no' && !repWaitsAccept(r)) chips += `<span class="status-chip st-wait">⏳ Da inserire nei turni</span>`;
                 }
@@ -2676,7 +3182,7 @@
                 const acceptHtml = repWaitsAccept(r) ? ((repSameName(currentUser, r.swapWith) || window.isAdmin)
                     ? `<span style="display:inline-flex;gap:6px;flex-wrap:wrap"><button class="btn-quick-insert" style="background:#059669;color:#fff;border-color:#059669" onclick="event.stopPropagation(); window.answerCessione('${r.id}', true)">Accetto</button><button class="btn-quick-insert" style="background:#fff;color:#dc2626;border-color:#ef4444" onclick="event.stopPropagation(); window.answerCessione('${r.id}', false)">Rifiuto</button></span>`
                     : `<span style="color:#d97706;font-weight:800;background:rgba(255,255,255,0.7);padding:2px 6px;border-radius:4px;font-size:0.65rem;border:1px solid #f59e0b;">⏳ Attende l'ok di ${esc(r.swapWith)}</span>`) : '';
-                const insertButton = (!r.obscured && window.isAdmin) ? `
+                const insertButton = (!r.obscured && !auto && window.isAdmin) ? `
                     <button class="btn-quick-insert ${r.insertedInShifts ? 'inserted' : ''}" onclick="event.stopPropagation(); window.toggleInserted('${r.id}', ${!!r.insertedInShifts})">
                         <span class="material-icons-round" style="font-size:14px">${r.insertedInShifts ? 'check_circle' : 'radio_button_unchecked'}</span>
                         ${r.insertedInShifts ? 'Inserito' : 'Segna inserito'}
@@ -2752,7 +3258,9 @@
         // ============================================================
         window.openDetailModal = function(id) {
             const r = requests.find(x => x.id === id);
-            if (!r || (r.obscured && !window.isAdmin && currentUser !== 'Centrale 118')) return;
+            const canSeeObscured = window.isAdmin || currentUser === 'Centrale 118' || currentUser === 'Ospite' || (r && r.name === currentUser);
+            if (!r || (r.obscured && !canSeeObscured)) return;
+            const ak = autoKind(r);
 
             let html = '';
 
@@ -2764,8 +3272,14 @@
             html += `<div class="detail-item" style="background:#f8fafc;padding:12px;border-radius:8px;">
                         <div class="detail-label" style="color:var(--primary);">Stato Inserimento Turni</div>
                         <div class="detail-value" style="font-size:0.95rem;">
-                            ${isAutoImported(r)
-                                ? `<span style="color:#059669;font-weight:700;">✓ ${r.type === 'copertura_reperibilita' ? 'Importata in automatico' : 'Inserita automaticamente'} nel programma turni</span>`
+                            ${ak === 'rep'
+                                ? `<span style="color:#059669;font-weight:700;">✓ Importata in automatico nel programma turni</span><div style="font-size:0.78rem;color:#64748b;font-weight:600;margin-top:4px;">Le fasce cedute compaiono nel calendario delle reperibilità: non serve spuntarla.</div>`
+                                : ak === 'arriva'
+                                ? `<span style="color:#059669;font-weight:700;">✓ Inserita automaticamente</span><div style="font-size:0.78rem;color:#64748b;font-weight:600;margin-top:4px;">${r.shiftMove ? 'Il passaggio' : 'Il collega ha accettato: il cambio'} compare nei turni entro pochi minuti.</div>`
+                                : ak === 'auto' && !AU_DONE_R[r.id]
+                                ? `<span style="color:#059669;font-weight:700;">✓ Inserita automaticamente nel programma turni</span>`
+                                : (ak === 'auto' || ak === 'mano')
+                                ? `<span style="color:#059669;font-weight:700;">✓ ${ak === 'auto' ? 'Inserita automaticamente' : 'Inserita nei turni'}${AU_DONE_R[r.id].at ? ' il ' + new Date(AU_DONE_R[r.id].at).toLocaleString('it-IT') : ''}</span>`
                                 : r.insertedInShifts
                                 ? `<span style="color:#059669;font-weight:700;">✓ ${r.autoInserted ? 'Inserita automaticamente' : 'Inserita'} il ${r.insertedAt ? new Date(r.insertedAt).toLocaleString('it-IT') : 'Data non disponibile'}</span>`
                                 : `<span style="color:#64748b;font-weight:700;">⏳ In attesa di inserimento</span>`}
@@ -2776,11 +3290,12 @@
                      <div class="detail-item"><div class="detail-label">Tipo Richiesta</div><div class="detail-value">${esc(getLabel(r.type))}</div></div>`;
 
             if (r.swapWith) html += `<div class="detail-item"><div class="detail-label">Cambio/Copertura con</div><div class="detail-value" style="color:var(--primary)">${esc(r.swapWith)}</div></div>`;
+            if (r.nightSwap && r.otherDate) html += `<div class="detail-item"><div class="detail-label">Cambio notte</div><div class="detail-value">Notte ${esc(formatDateIt(r.dateFrom))} di ${esc(r.name)} ↔ notte ${esc(formatDateIt(r.otherDate))} di ${esc(r.swapWith)}<div style="font-size:0.8rem;font-weight:600;color:#3730a3;margin-top:6px;line-height:1.45;">${esc(nightHowText(r))}</div>${nightNeedsHand(r) ? '<div style="font-size:0.78rem;color:#b45309;font-weight:600;margin-top:4px;">Con mattina + notte lo inserisce il coordinatore.</div>' : ''}</div></div>`;
             if (r.timeSlot) html += `<div class="detail-item"><div class="detail-label">Fasce Orarie Scelte</div><div class="detail-value">${esc(r.timeSlot)}</div></div>`;
             if (r.type === 'cambio_turno' && r.shiftMove) {
                 const SN = { M: 'Mattina', P: 'Pomeriggio' };
                 html += `<div class="detail-item"><div class="detail-label">Cambio senza collega</div><div class="detail-value">${esc(r.name)}: ${SN[r.myShift] || esc(r.myShift || '?')} → ${SN[r.otherShift] || esc(r.otherShift || '?')}</div></div>`;
-            } else if (r.type === 'cambio_turno' && (r.myShift || r.otherShift)) {
+            } else if (r.type === 'cambio_turno' && !r.nightSwap && (r.myShift || r.otherShift)) {
                 const SN = { M: 'Mattina', P: 'Pomeriggio', N: 'Notte', R: 'Riposo' };
                 html += `<div class="detail-item"><div class="detail-label">Turni scambiati</div><div class="detail-value">${esc(r.name)}: ${SN[r.myShift] || esc(r.myShift || '?')} ⇄ ${esc(r.swapWith)}: ${SN[r.otherShift] || esc(r.otherShift || '?')}</div></div>`;
             }
@@ -2790,9 +3305,10 @@
 
             const dFrom   = formatDateIt(r.dateFrom);
             const dTo     = formatDateIt(r.dateTo || r.dateFrom);
-            const periodStr = r.restDateOther ? 'Il ' + dFrom + ' e il ' + formatDateIt(r.restDateOther)
-                : ((r.type === 'copertura_reperibilita' || dFrom === dTo) ? 'Il ' + dFrom : 'Dal ' + dFrom + ' al ' + dTo) + (r.hourFrom || r.fullDay ? ', ' + hoursText(r) : '');
-            const urlTurni  = `https://centrale118rsm-code.github.io/Turni-Autisti-2026-Rsm/?date=${encodeURIComponent(r.dateFrom || "")}#${encodeURIComponent(r.dateFrom || "")}`;
+            const periodStr = r.nightSwap && r.otherDate ? 'Il ' + dFrom + ' e il ' + formatDateIt(r.otherDate)
+                : r.restDateOther ? 'Il ' + dFrom + ' e il ' + formatDateIt(r.restDateOther)
+                : ((r.type === 'copertura_reperibilita' || dFrom === dTo) ? 'Il ' + dFrom : 'Dal ' + dFrom + ' al ' + dTo) + (r.hourFrom || r.fullDay ? ', ' + esc(hoursText(r)) : '');
+            const urlTurni  = `${window.TURNI_URL}?date=${encodeURIComponent(r.dateFrom || "")}#${encodeURIComponent(r.dateFrom || "")}`;
 
             html += `<div class="detail-item">
                         <div class="detail-label">Periodo</div>
@@ -2844,7 +3360,7 @@
                 }
             }
 
-            if (window.isAdmin) {
+            if (window.isAdmin && ak !== 'rep') {
                 hasControls = true;
                 html += `<div class="admin-controls">
                             <h4>Gestione Turni (Solo Admin)</h4>
@@ -2861,7 +3377,7 @@
 
             html += `<div class="action-buttons" style="margin-top:20px;">`;
             if (r.obscured) {
-                if (window.isAdmin || currentUser === 'Centrale 118') {
+                if (window.isAdmin || currentUser === 'Centrale 118' || currentUser === 'Ospite' || r.name === currentUser) {
                     html += `<button class="btn-action btn-restore" onclick="window.restoreRequest('${r.id}')">Ripristina</button>`;
                     if (window.isAdmin) html += `<button class="btn-action btn-delete" onclick="window.deleteRequest('${r.id}')">Elimina</button>`;
                 }
@@ -2936,6 +3452,7 @@
                 fullDay: g('reqFullDay').checked,
                 myShift: g('reqMyShift').value, otherShift: g('reqOtherShift').value, shiftMove: cambioIsMove(),
                 restDateOther: (typeof getReturnValue === 'function' && getReturnValue()) || null,
+                nightSwap: cambioIsNight(), otherDate: cambioIsNight() ? g('reqOtherNight').value : null,
                 timeSlot: [...document.querySelectorAll('input[name="reqTimeSlot"]:checked')].map(cb => cb.value).join(', ')
             };
             try { localStorage.setItem(DRAFT_KEY, JSON.stringify(d)); } catch (e) {}
